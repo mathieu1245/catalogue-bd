@@ -92,11 +92,12 @@
     box.querySelectorAll('.item-card').forEach(c => c.addEventListener('click', () => openDetail(c.dataset.id)));
   }
 
-  ['filter-categorie', 'active-personne'].forEach(id => $(id).addEventListener('change', () => { updateColFilter(); renderItems(); }));
+ ['filter-categorie', 'active-personne'].forEach(id => {
+  const el = $(id);
+  if (el) el.addEventListener('change', () => renderItems());
+});
   
   $('search-input').addEventListener('input', renderItems);
-
-  $("btn-add-personne").addEventListener("click", () => { const nom = prompt("Nom de la personne :"); if (nom && nom.trim()) { const n = nom.trim(); const sel = $("active-personne"); if (![...sel.options].some(o => o.value === n)) sel.add(new Option(n, n)); sel.value = n; localStorage.setItem("selected_personne", n); renderItems(); } });
 
   $('btn-fab-add').addEventListener('click', () => {
     $('form-add-item').reset();
@@ -123,7 +124,6 @@
     $('scanner-box').style.display = isScan ? 'block' : 'none';
     $('web-link-box').style.display = isScan ? 'none' : 'block';
     $('api-query-input').placeholder = cat === 'bd' ? 'ISBN ou titre de BD...' : 'N° set LEGO (ex: 75192) ou EAN...';
-    const cols = allCollections.filter(c => c.categorie === cat);
     
   }
 
