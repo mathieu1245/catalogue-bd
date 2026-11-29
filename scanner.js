@@ -138,7 +138,7 @@ window.ScannerModule = (() => {
         if (!isValidBarcode(clean, mode)) return false;
         if (clean === lastBar) barCount++;
         else { lastBar = clean; barCount = 1; setStatus('Vérification code-barres : ' + clean + '...', 'searching'); }
-        if (barCount >= 2) { await handleMatch(clean, 'code-barres'); return true; }
+        if (barCount >= 1) { await handleMatch(clean, 'code-barres'); return true; }
         return false;
       };
 
