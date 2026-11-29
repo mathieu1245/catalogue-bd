@@ -3,6 +3,15 @@ window.BDModule = (() => {
     return String(raw || '').replace(/[^0-9Xx]/g, '').toUpperCase();
   }
 
+  function isbn10to13(isbn10) {
+    if (!/^\d{9}[\dX]$/.test(isbn10)) return isbn10;
+    const core = '978' + isbn10.slice(0, 9);
+    let sum = 0;
+    for (let i = 0; i < 12; i++) sum += Number(core.charAt(i)) * (i % 2 === 0 ? 1 : 3);
+    const check = (10 - (sum % 10)) % 10;
+    return core + String(check);
+  }
+
   function parseBdTitle(rawTitle, subtitle = '') {
     let t = String(rawTitle || '').trim();
     let serie = String(subtitle || '').trim();
@@ -169,12 +178,16 @@ window.BDModule = (() => {
   }
 
   async function lookupByIsbn(rawCode) {
-    const isbn = cleanIsbn(rawCode);
-    if (!isbn) return [];
-    ScannerModule.setStatus('Recherche ISBN ' + isbn + '...', 'searching');
-    const [b, g, o] = await Promise.all([searchBnF(isbn, true), searchGoogleBooks(isbn, true), searchOpenLibrary(isbn, true)]);
-    const all = [...b, ...g, ...o];
-    if (all.length > 1) {
+    const rawClean = cleanIsbn(rawCode);
+    if (!rawClean) return [];
+    const isbn13 = rawClean.length === 10 ? isbn10to13(rawClean) : rawClean;
+    const isbn10 = rawClean.length === 10 ? rawClean : '';
+    ScannerModule.setStatus('Recherche ISBN ' + isbn13 + '...', 'searching');
+    const tasks = [searchBnF(isbn13, true), searchGoogleBooks(isbn13, true), searchOpenLibrary(isbn13, true)];
+    if (isbn10) tasks.push(searchBnF(isbn10, true), searchGoogleBooks(isbn10, true));
+    const lists = await Promise.all(tasks);
+    const all = lists.flat();
+    if (all.length > 0) {
       const merged = {
         source: all.map(x => x.source).filter((v, i, a) => a.indexOf(v) === i).join(' + '),
         titre: (all.find(x => x.titre && x.titre !== 'Sans titre') || all.at(0)).titre,
@@ -183,13 +196,13 @@ window.BDModule = (() => {
         auteur_marque: (all.find(x => x.auteur_marque) || {}).auteur_marque || '',
         editeur: (all.find(x => x.editeur) || {}).editeur || '',
         annee: (all.find(x => x.annee) || {}).annee || '',
-        code_barre: isbn,
+        code_barre: isbn13,
         photo_url: (all.find(x => x.photo_url) || {}).photo_url || '',
         notes: (all.find(x => x.notes) || {}).notes || ''
       };
       return [merged, ...all];
     }
-    return all;
+    return [];
   }
 
   async function lookupByTitle(title) {

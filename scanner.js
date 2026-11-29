@@ -145,10 +145,8 @@ window.ScannerModule = (() => {
         barcodeBusy = true;
         try {
           const vw = video.videoWidth, vh = video.videoHeight;
-          const sx = Math.floor(vw * 0.03), sy = Math.floor(vh * 0.36);
-          const sw = Math.floor(vw * 0.94), sh = Math.floor(vh * 0.58);
-          barCanvas.width = sw; barCanvas.height = sh;
-          barCtx.drawImage(video, sx, sy, sw, sh, 0, 0, sw, sh);
+          barCanvas.width = vw; barCanvas.height = vh;
+          barCtx.drawImage(video, 0, 0, vw, vh);
 
           if (nativeDetector) {
             try {
