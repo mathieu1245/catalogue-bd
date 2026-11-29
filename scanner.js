@@ -149,6 +149,14 @@ window.ScannerModule = (() => {
           const targetH = Math.round(vh * (targetW / vw));
           barCanvas.width = targetW; barCanvas.height = targetH;
           barCtx.drawImage(video, 0, 0, targetW, targetH);
+          const bImg = barCtx.getImageData(0, 0, targetW, targetH);
+          const bd = bImg.data;
+          for (let i = 0; i < bd.length; i += 4) {
+            const g = 0.299 * bd.at(i) + 0.587 * bd.at(i + 1) + 0.114 * bd.at(i + 2);
+            const c = Math.max(0, Math.min(255, (g - 128) * 1.6 + 128));
+            bd.fill(c, i, i + 3);
+          }
+          barCtx.putImageData(bImg, 0, 0);
 
           if (nativeDetector) {
             try {

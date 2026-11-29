@@ -45,20 +45,18 @@ window.BDModule = (() => {
 
   async function fetchXmlViaProxy(targetUrl) {
     const urls = [
-      'https://' + 'corsproxy.io/?' + encodeURIComponent(targetUrl),
-      'https://' + 'api.allorigins.win/raw?url=' + encodeURIComponent(targetUrl),
-      'https://' + '://codetabs.com' + encodeURIComponent(targetUrl)
+      'https://' + '://codetabs.com' + encodeURIComponent(targetUrl),
+      'https://' + 'thingproxy.freeboard.io/fetch/' + targetUrl
     ];
-    for (const u of urls) {
-      try {
+    try {
+      return await Promise.any(urls.map(async (u) => {
         const res = await fetch(u);
-        if (res.ok) {
-          const txt = await res.text();
-          if (txt && txt.includes('<srw:searchRetrieveResponse')) return txt;
-        }
-      } catch (e) {}
-    }
-    return null;
+        if (!res.ok) throw new Error('err');
+        const txt = await res.text();
+        if (!txt || !txt.includes('<srw:searchRetrieveResponse')) throw new Error('bad');
+        return txt;
+      }));
+    } catch (e) { return null; }
   }
 
   async function searchBnF(query, isIsbn = false) {
@@ -183,8 +181,18 @@ window.BDModule = (() => {
     ScannerModule.setStatus('Recherche ISBN ' + isbn13 + '...', 'searching');
     const tasks = [searchBnF(isbn13, true), searchGoogleBooks(isbn13, true), searchOpenLibrary(isbn13, true)];
     if (isbn10) tasks.push(searchBnF(isbn10, true), searchGoogleBooks(isbn10, true));
-    const lists = await Promise.all(tasks);
-    const all = lists.flat();
+    let all = (await Promise.all(tasks)).flat();
+
+    // 2e passe automatique par Titre + Auteur pour récupérer Série / Tome si manquants
+    if (all.length > 0 && (!all.some(x => x.serie) || !all.some(x => x.numero))) {
+      const firstTitle = (all.find(x => x.titre && x.titre !== 'Sans titre') || {}).titre || '';
+      const firstAuthor = ((all.find(x => x.auteur_marque) || {}).auteur_marque || '').split(',').at(0).trim();
+      if (firstTitle) {
+        const extra = await searchGoogleBooks(firstTitle + (firstAuthor ? ' ' + firstAuthor : ''), false);
+        all = [...all, ...extra];
+      }
+    }
+
     if (all.length > 0) {
       const merged = {
         source: all.map(x => x.source).filter((v, i, a) => a.indexOf(v) === i).join(' + '),
