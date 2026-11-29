@@ -136,8 +136,10 @@ window.ScannerModule = (() => {
       const checkBarCandidate = async (raw) => {
         const clean = String(raw || '').trim();
         if (!isValidBarcode(clean, mode)) return false;
-        await handleMatch(clean, 'code-barres');
-        return true;
+        if (clean === lastBar) barCount++;
+        else { lastBar = clean; barCount = 1; setStatus('Vérification code-barres : ' + clean + '...', 'searching'); }
+        if (barCount >= 2) { await handleMatch(clean, 'code-barres'); return true; }
+        return false;
       };
 
       scanTimer = setInterval(async () => {
