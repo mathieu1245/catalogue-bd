@@ -8,10 +8,13 @@ window.BDModule = (() => {
       const apiKey = window.APP_CONFIG?.GOOGLE_BOOKS_API_KEY;
       const q = isIsbn ? `isbn:${query}` : query;
       let url = `https://googleapis.com{encodeURIComponent(q)}&maxResults=8`;
-      if (!isIsbn) url += '&langRestrict=fr';
       if (apiKey) url += `&key=${encodeURIComponent(apiKey)}`;
 
-      const res = await fetch(url);
+      let res = await fetch(url);
+      // Si la clé API a une restriction de domaine, on retente sans clé (quota public gratuit)
+      if (!res.ok && apiKey) {
+        res = await fetch(`https://googleapis.com{encodeURIComponent(q)}&maxResults=8`);
+      }
       if (!res.ok) return [];
       const data = await res.json();
       if (!data.items) return [];
@@ -52,7 +55,7 @@ window.BDModule = (() => {
       if (!data.docs || !data.docs.length) return [];
 
       return data.docs.map((doc) => {
-        const isbnFound = isIsbn ? query : (doc.isbn ? doc.isbn[0] : '');
+        const isbnFound = isIsbn ? query : (Array.isArray(doc.isbn) && doc.isbn[0] ? doc.isbn[0] : '');
         const coverUrl = doc.cover_i
           ? `https://openlibrary.org{doc.cover_i}-L.jpg`
           : (isbnFound ? `https://openlibrary.org{isbnFound}-L.jpg` : '');
@@ -64,7 +67,7 @@ window.BDModule = (() => {
           serie: '',
           numero: tomeMatch ? tomeMatch[1] : '',
           auteur_marque: (doc.author_name || []).join(', '),
-          editeur: (doc.publisher || [])[0] || '',
+          editeur: Array.isArray(doc.publisher) && doc.publisher[0] ? doc.publisher[0] : '',
           annee: doc.first_publish_year ? String(doc.first_publish_year) : '',
           code_barre: isbnFound,
           photo_url: coverUrl
