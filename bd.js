@@ -44,22 +44,20 @@ window.BDModule = (() => {
   }
 
   async function fetchXmlViaProxy(targetUrl) {
-    const p1 = 'https://' + 'api.allorigins.win/get?url=' + encodeURIComponent(targetUrl);
-    const p2 = 'https://' + '://codetabs.com' + encodeURIComponent(targetUrl);
-    try {
-      const r1 = await fetch(p1);
-      if (r1.ok) {
-        const j = await r1.json();
-        if (j && j.contents && j.contents.includes('<')) return j.contents;
-      }
-    } catch (e) {}
-    try {
-      const r2 = await fetch(p2);
-      if (r2.ok) {
-        const txt = await r2.text();
-        if (txt && txt.includes('<')) return txt;
-      }
-    } catch (e) {}
+    const urls = [
+      'https://' + 'corsproxy.io/?' + encodeURIComponent(targetUrl),
+      'https://' + 'api.allorigins.win/raw?url=' + encodeURIComponent(targetUrl),
+      'https://' + '://codetabs.com' + encodeURIComponent(targetUrl)
+    ];
+    for (const u of urls) {
+      try {
+        const res = await fetch(u);
+        if (res.ok) {
+          const txt = await res.text();
+          if (txt && txt.includes('<srw:searchRetrieveResponse')) return txt;
+        }
+      } catch (e) {}
+    }
     return null;
   }
 

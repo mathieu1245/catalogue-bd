@@ -145,8 +145,10 @@ window.ScannerModule = (() => {
         barcodeBusy = true;
         try {
           const vw = video.videoWidth, vh = video.videoHeight;
-          barCanvas.width = vw; barCanvas.height = vh;
-          barCtx.drawImage(video, 0, 0, vw, vh);
+          const targetW = 800;
+          const targetH = Math.round(vh * (targetW / vw));
+          barCanvas.width = targetW; barCanvas.height = targetH;
+          barCtx.drawImage(video, 0, 0, targetW, targetH);
 
           if (nativeDetector) {
             try {
@@ -155,15 +157,15 @@ window.ScannerModule = (() => {
             } catch (e) {}
           }
           if (window.Quagga && isRunning) {
-            const dataUrl = barCanvas.toDataURL('image/jpeg', 0.85);
+            const dataUrl = barCanvas.toDataURL('image/png');
             await new Promise((resolve) => {
               window.Quagga.decodeSingle({
                 src: dataUrl,
                 numOfWorkers: 0,
                 locate: true,
-                locator: { patchSize: 'large', halfSample: false },
-                inputStream: { size: 960 },
-                decoder: { readers: ['ean_reader', 'upc_reader'] }
+                locator: { patchSize: 'medium', halfSample: true },
+                inputStream: { size: targetW },
+                decoder: { readers: ['ean_reader'] }
               }, async (result) => {
                 if (result && result.codeResult && result.codeResult.code) {
                   await checkBarCandidate(result.codeResult.code);
@@ -173,7 +175,7 @@ window.ScannerModule = (() => {
             });
           }
         } finally { barcodeBusy = false; }
-      }, 300);
+      }, 280);
 
       const ocrCanvas = document.createElement('canvas');
       const ocrCtx = ocrCanvas.getContext('2d', { willReadFrequently: true });
