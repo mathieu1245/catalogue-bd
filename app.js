@@ -181,7 +181,8 @@ res = (clean.length === 10 || clean.length === 13) ? await BDModule.lookupByIsbn
 res = await LegoModule.searchBrickset(q);
 }
 if (!res.length) { ScannerModule.setStatus('Aucun résultat trouvé.', 'error'); return; }
-ScannerModule.setStatus(res.length + " résultat(s) — cliquez pour remplir :", "success");
+if (/^[0-9Xx-]{4,17}$/.test(q.replace(/\s+/g, ""))) { fillForm(res.at(0)); ScannerModule.setStatus("Fiche remplie automatiquement (" + res.at(0).source + ") !", "success"); return; }
+  ScannerModule.setStatus(res.length + " résultat(s) — cliquez pour remplir :", "success");
 div.innerHTML = res.map(function(r, i) { var img = r.photo_url ? "<img src=\"" + esc(r.photo_url) + "\" alt=\"\">" : ""; var tag = r.source.toLowerCase().replace(/\s+/g, ""); var sub = [r.serie, r.numero ? "#" + r.numero : "", r.auteur_marque, r.annee].filter(Boolean).join(" • "); return "<div class=\"search-result-item\" data-i=\"" + i + "\">" + img + "<div style=\"flex:1;min-width:0;\"><span class=\"source-tag source-" + tag + "\">" + esc(r.source) + "</span><strong style=\"display:block;font-size:14px;\">" + esc(r.titre) + "</strong><small style=\"color:#636366;\">" + esc(sub) + "</small></div></div>"; }).join("");
 div.querySelectorAll('.search-result-item').forEach(el => el.addEventListener('click', () => {
 const chosen = res.at(Number(el.dataset.i));

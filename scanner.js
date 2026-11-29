@@ -130,11 +130,7 @@ window.ScannerModule = (() => {
       const barCtx = barCanvas.getContext('2d', { willReadFrequently: true });
       let nativeDetector = null;
       if ('BarcodeDetector' in window) {
-        try { nativeDetector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'code_128'] }); } catch (e) {}
-      }
-      let zxingDirect = null;
-      if (window.__Html5QrcodeLibrary__ && window.__Html5QrcodeLibrary__.BrowserMultiFormatReader) {
-        try { zxingDirect = new window.__Html5QrcodeLibrary__.BrowserMultiFormatReader(); } catch (e) {}
+        try { nativeDetector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a'] }); } catch (e) {}
       }
 
       const checkBarCandidate = async (raw) => {
@@ -149,8 +145,10 @@ window.ScannerModule = (() => {
         barcodeBusy = true;
         try {
           const vw = video.videoWidth, vh = video.videoHeight;
-          barCanvas.width = vw; barCanvas.height = vh;
-          barCtx.drawImage(video, 0, 0, vw, vh);
+          const sx = Math.floor(vw * 0.03), sy = Math.floor(vh * 0.36);
+          const sw = Math.floor(vw * 0.94), sh = Math.floor(vh * 0.58);
+          barCanvas.width = sw; barCanvas.height = sh;
+          barCtx.drawImage(video, sx, sy, sw, sh, 0, 0, sw, sh);
 
           if (nativeDetector) {
             try {
@@ -158,14 +156,25 @@ window.ScannerModule = (() => {
               if (res && res.length && await checkBarCandidate(res.at(0).rawValue)) return;
             } catch (e) {}
           }
-          if (zxingDirect && typeof zxingDirect.decode === 'function') {
-            try {
-              const res = zxingDirect.decode(barCanvas);
-              if (res && res.text && await checkBarCandidate(res.text)) return;
-            } catch (e) {}
+          if (window.Quagga && isRunning) {
+            const dataUrl = barCanvas.toDataURL('image/jpeg', 0.85);
+            await new Promise((resolve) => {
+              window.Quagga.decodeSingle({
+                src: dataUrl,
+                numOfWorkers: 0,
+                locate: true,
+                inputStream: { size: 800 },
+                decoder: { readers: ['ean_reader'] }
+              }, async (result) => {
+                if (result && result.codeResult && result.codeResult.code) {
+                  await checkBarCandidate(result.codeResult.code);
+                }
+                resolve();
+              });
+            });
           }
         } finally { barcodeBusy = false; }
-      }, 250);
+      }, 300);
 
       const ocrCanvas = document.createElement('canvas');
       const ocrCtx = ocrCanvas.getContext('2d', { willReadFrequently: true });
