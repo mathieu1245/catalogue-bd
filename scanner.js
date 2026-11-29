@@ -4,6 +4,7 @@ window.ScannerModule = (() => {
   let ocrTimer = null;
   let isRunning = false;
   let ocrBusy = false;
+  let barcodeBusy = false;
 
   function setStatus(msg, type = 'searching') {
     const el = document.getElementById('scan-status');
@@ -13,17 +14,22 @@ window.ScannerModule = (() => {
   }
 
   function extractCodeFromText(text, mode = 'bd') {
-    const clean = String(text || '').replace(/[\s-]+/g, '');
+    const raw = String(text || '');
+    const normalized = raw
+      .replace(/[Oo]/g, '0')
+      .replace(/[Il|]/g, '1')
+      .replace(/[\s.\-–—:_]+/g, '');
+
     if (mode === 'bd') {
-      const m13 = clean.match(/97\d{10}/);
-      if (m13) return m13[0];
-      const m10 = clean.match(/(?:ISBN[:\s]*)?(\d{9}[\dXx])/i);
-      if (m10) return m10[1].toUpperCase();
+      const m13 = normalized.match(/97\d{10}/);
+      if (m13) return m13.at(0);
+      const m10 = normalized.match(/(?:ISBN)?(\d{9}[\dXx])/i);
+      if (m10) return m10.at(1).toUpperCase();
     } else if (mode === 'lego') {
-      const mEan = clean.match(/\b\d{12,13}\b/);
-      if (mEan) return mEan[0];
-      const mSet = String(text || '').match(/\b\d{4,6}\b/);
-      if (mSet) return mSet[0];
+      const mEan = normalized.match(/\d{12,13}/);
+      if (mEan) return mEan.at(0);
+      const mSet = raw.match(/\b\d{4,6}\b/);
+      if (mSet) return mSet.at(0);
     }
     return null;
   }
@@ -31,6 +37,7 @@ window.ScannerModule = (() => {
   async function stopCamera() {
     isRunning = false;
     ocrBusy = false;
+    barcodeBusy = false;
     if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
     if (ocrTimer) { clearInterval(ocrTimer); ocrTimer = null; }
     if (stream) {
@@ -51,7 +58,7 @@ window.ScannerModule = (() => {
       <div style="position:relative;width:100%;max-width:440px;margin:10px auto 0;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4/3;">
         <video id="dual-scan-video" autoplay muted playsinline style="width:100%;height:100%;object-fit:cover;display:block;"></video>
         <div style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;padding:12px;pointer-events:none;">
-          <div style="width:92%;height:24%;border:2.5px dashed #0a84ff;border-radius:8px;background:rgba(10,132,255,0.08);position:relative;">
+          <div style="width:92%;height:26%;border:2.5px dashed #0a84ff;border-radius:8px;background:rgba(10,132,255,0.08);position:relative;">
             <span style="position:absolute;top:-18px;left:4px;background:#0a84ff;color:#fff;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;">${mode === 'lego' ? '1. N° Set LEGO' : '1. N° ISBN imprimé'}</span>
           </div>
           <div style="width:92%;height:46%;border:2.5px solid #34c759;border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,0.35);position:relative;">
@@ -92,57 +99,71 @@ window.ScannerModule = (() => {
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
-      const nativeDetector = ('BarcodeDetector' in window)
-        ? new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'] })
-        : null;
-
-      let zxingReader = null;
-      if (window.__Html5QrcodeLibrary__ && window.Html5Qrcode) {
-        try { zxingReader = new Html5Qrcode('reader-hidden', { useBarCodeDetectorIfSupported: false }); } catch (e) {}
+      let nativeDetector = null;
+      if ('BarcodeDetector' in window) {
+        try {
+          nativeDetector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'] });
+        } catch (e) {}
       }
 
       const handleMatch = async (code, origin) => {
-        if (!isRunning) return;
+        if (!isRunning || !code) return;
         await stopCamera();
         setStatus(`Détecté (${origin}) : ${code}`, 'success');
-        onDetected(code);
+        onDetected(String(code));
       };
 
-      // Boucle rapide Zone 2 (en bas) : Code-barres large
       scanTimer = setInterval(async () => {
-        if (!isRunning || video.readyState < 2) return;
+        if (!isRunning || barcodeBusy || video.readyState < 2) return;
         const vw = video.videoWidth, vh = video.videoHeight;
         if (!vw || !vh) return;
 
-        const sx = Math.floor(vw * 0.04), sy = Math.floor(vh * 0.40);
-        const sw = Math.floor(vw * 0.92), sh = Math.floor(vh * 0.54);
-        canvas.width = sw;
-        canvas.height = sh;
-        ctx.drawImage(video, sx, sy, sw, sh, 0, 0, sw, sh);
+        barcodeBusy = true;
+        try {
+          const sx = Math.floor(vw * 0.03), sy = Math.floor(vh * 0.38);
+          const sw = Math.floor(vw * 0.94), sh = Math.floor(vh * 0.56);
+          canvas.width = sw;
+          canvas.height = sh;
+          ctx.drawImage(video, sx, sy, sw, sh, 0, 0, sw, sh);
 
-        if (nativeDetector) {
-          try {
-            const codes = await nativeDetector.detect(canvas);
-            if (codes && codes.length && codes[0].rawValue) {
-              await handleMatch(codes[0].rawValue, 'code-barres');
-              return;
-            }
-          } catch (e) {}
-        }
-
-        if (zxingReader) {
-          canvas.toBlob(async (blob) => {
-            if (!blob || !isRunning) return;
+          if (nativeDetector) {
             try {
-              const file = new File([blob], 'frame.jpg', { type: 'image/jpeg' });
-              const txt = await zxingReader.scanFile(file, false);
-              if (txt) await handleMatch(txt, 'code-barres');
+              const codes = await nativeDetector.detect(canvas);
+              if (codes && codes.length > 0 && codes.at(0).rawValue) {
+                await handleMatch(codes.at(0).rawValue, 'code-barres');
+                return;
+              }
             } catch (e) {}
-          }, 'image/jpeg', 0.85);
-        }
-      }, 250);
+          }
 
-      // Boucle OCR Zone 1 (en haut) : Numéro ISBN / Set imprimé
+          if (window.Html5Qrcode) {
+            const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.9));
+            if (blob && isRunning) {
+              const file = new File([blob], 'scan.jpg', { type: 'image/jpeg' });
+              const reader = new Html5Qrcode('reader-hidden', {
+                useBarCodeDetectorIfSupported: false,
+                formatsToSupport: [
+                  Html5QrcodeSupportedFormats.EAN_13,
+                  Html5QrcodeSupportedFormats.EAN_8,
+                  Html5QrcodeSupportedFormats.UPC_A,
+                  Html5QrcodeSupportedFormats.UPC_E,
+                  Html5QrcodeSupportedFormats.CODE_128
+                ]
+              });
+              try {
+                const txt = await reader.scanFile(file, false);
+                reader.clear();
+                if (txt) await handleMatch(txt, 'code-barres');
+              } catch (e) {
+                try { reader.clear(); } catch (_) {}
+              }
+            }
+          }
+        } finally {
+          barcodeBusy = false;
+        }
+      }, 350);
+
       ocrTimer = setInterval(async () => {
         if (!isRunning || ocrBusy || typeof Tesseract === 'undefined' || video.readyState < 2) return;
         const vw = video.videoWidth, vh = video.videoHeight;
@@ -151,12 +172,12 @@ window.ScannerModule = (() => {
         ocrBusy = true;
         try {
           const ocrCanvas = document.createElement('canvas');
-          const sx = Math.floor(vw * 0.04), sy = Math.floor(vh * 0.12);
-          const sw = Math.floor(vw * 0.92), sh = Math.floor(vh * 0.32);
+          const sx = Math.floor(vw * 0.03), sy = Math.floor(vh * 0.08);
+          const sw = Math.floor(vw * 0.94), sh = Math.floor(vh * 0.36);
           ocrCanvas.width = sw;
           ocrCanvas.height = sh;
           const octx = ocrCanvas.getContext('2d');
-          octx.filter = 'grayscale(1) contrast(1.6)';
+          octx.filter = 'grayscale(1) contrast(1.8)';
           octx.drawImage(video, sx, sy, sw, sh, 0, 0, sw, sh);
 
           const { data: { text } } = await Tesseract.recognize(ocrCanvas, 'eng');
@@ -168,7 +189,7 @@ window.ScannerModule = (() => {
         } finally {
           ocrBusy = false;
         }
-      }, 1400);
+      }, 1300);
 
     } catch (err) {
       await stopCamera();

@@ -25,7 +25,7 @@ window.BDModule = (() => {
           source: 'Google Books',
           titre: info.title || 'Sans titre',
           serie: info.subtitle || '',
-          numero: tomeMatch ? tomeMatch : '',
+          numero: tomeMatch ? tomeMatch.at(1) : '',
           auteur_marque: Array.isArray(info.authors) ? info.authors.join(', ') : '',
           editeur: info.publisher || '',
           annee: (info.publishedDate || '').slice(0, 4),
@@ -50,7 +50,7 @@ window.BDModule = (() => {
       if (!Array.isArray(data.docs) || !data.docs.length) return [];
 
       return data.docs.map((doc) => {
-        const isbnFound = isIsbn ? query : (Array.isArray(doc.isbn) && doc.isbn ? doc.isbn : '');
+        const isbnFound = isIsbn ? query : (Array.isArray(doc.isbn) && doc.isbn.length ? doc.isbn.at(0) : '');
         const coverUrl = doc.cover_i
           ? `https://openlibrary.org{doc.cover_i}-L.jpg`
           : (isbnFound ? `https://openlibrary.org{isbnFound}-L.jpg` : '');
@@ -60,9 +60,9 @@ window.BDModule = (() => {
           source: 'Open Library',
           titre: doc.title || 'Sans titre',
           serie: '',
-          numero: tomeMatch ? tomeMatch : '',
+          numero: tomeMatch ? tomeMatch.at(1) : '',
           auteur_marque: Array.isArray(doc.author_name) ? doc.author_name.join(', ') : '',
-          editeur: Array.isArray(doc.publisher) && doc.publisher ? doc.publisher : '',
+          editeur: Array.isArray(doc.publisher) && doc.publisher.length ? doc.publisher.at(0) : '',
           annee: doc.first_publish_year ? String(doc.first_publish_year) : '',
           code_barre: isbnFound,
           photo_url: coverUrl
