@@ -217,79 +217,144 @@ $('modal-add').classList.remove('active');
 await loadData();
 });
 function openDetail(id) {
-const i = allItems.find(x => x.id === id);
-if (!i) return;
-currentDetailItem = i;
-const m = CATS[i.categorie] || CATS.bd, col = allCollections.find(c => c.id === i.collection_id);
-  $('detail-body').innerHTML = '<p>Catégorie : ' + m.label + '</p><p>Collection : ' + esc(col ? col.nom : 'Aucune') + '</p><p>Notes : ' + esc(i.notes) + '</p>';
+  const i = allItems.find(x => x.id === id);
+  if (!i) return;
+  currentDetailItem = i;
+  const m = CATS[i.categorie] || CATS.bd;
+  $('detail-body').innerHTML =
+    '<p><strong>Catégorie :</strong> ' + m.label + '</p>' +
+    '<p><strong>Personne :</strong> ' + esc(i.personne || 'Moi') + '</p>' +
+    (i.serie ? '<p><strong>Série :</strong> ' + esc(i.serie) + '</p>' : '') +
+    (i.numero ? '<p><strong>Numéro :</strong> #' + esc(i.numero) + '</p>' : '') +
+    (i.auteur_marque ? '<p><strong>' + m.author + ' :</strong> ' + esc(i.auteur_marque) + '</p>' : '') +
+    (i.editeur ? '<p><strong>' + m.editor + ' :</strong> ' + esc(i.editeur) + '</p>' : '') +
+    (i.annee ? '<p><strong>Année :</strong> ' + esc(i.annee) + '</p>' : '') +
+    (i.code_barre ? '<p><strong>' + m.ref + ' :</strong> ' + esc(i.code_barre) + '</p>' : '') +
+    (i.notes ? '<p><strong>Notes :</strong> ' + esc(i.notes) + '</p>' : '');
   $('modal-detail').classList.add('active');
 }
+
 $('btn-delete-item').addEventListener('click', async () => {
-  if (!currentDetailItem || !confirm('Supprimer ?')) return;
+  if (!currentDetailItem) return;
   await sb.from('items').delete().eq('id', currentDetailItem.id);
   $('modal-detail').classList.remove('active');
   await loadData();
 });
-document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => { ScannerModule.stopCamera(); $(b.dataset.close).classList.remove('active'); }));
+
+document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => {
+  ScannerModule.stopCamera();
+  $(b.dataset.close).classList.remove('active');
+}));
+
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 
-  
-  
-  const btnManageP = document.getElementById("btn-manage-personnes");
-  if (btnManageP) {
-    btnManageP.onclick = () => { renderPersonnesList(); document.getElementById("modal-personnes").classList.add("active"); };
-  }
-  const formAddP = document.getElementById("form-add-personne");
-  if (formAddP) {
-    formAddP.onsubmit = async (e) => {
-      e.preventDefault();
-      const inp = document.getElementById("new-personne-input");
-      const nom = inp.value.trim();
-      if (!nom) return;
-      if (!allPersonnes.some(p => p.nom.toLowerCase() === nom.toLowerCase())) {
-        await sb.from("personnes").insert([{ user_id: currentUser.id, nom }]);
-      }
-      inp.value = "";
-      localStorage.setItem("selected_personne", nom);
+const btnManageP = document.getElementById("btn-manage-personnes");
+if (btnManageP) {
+  btnManageP.onclick = () => {
+    renderPersonnesList();
+    document.getElementById("modal-personnes").classList.add("active");
+  };
+}
+
+const formAddP = document.getElementById("form-add-personne");
+if (formAddP) {
+  formAddP.onsubmit = async (e) => {
+    e.preventDefault();
+    const inp = document.getElementById("new-personne-input");
+    const nom = inp.value.trim();
+    if (!nom) return;
+    if (!allPersonnes.some(p => p.nom.toLowerCase() === nom.toLowerCase())) {
+      await sb.from("personnes").insert([{ user_id: currentUser.id, nom }]);
+    }
+    inp.value = "";
+    localStorage.setItem("selected_personne", nom);
+    await loadData();
+    renderPersonnesList();
+  };
+}
+
+function renderPersonnesList(editingNom = null, confirmingDeleteNom = null) {
+  const box = document.getElementById("personnes-list");
+  if (!box) return;
+  const noms = [...new Set(["Moi", ...allPersonnes.map(p => p.nom), ...allItems.map(i => i.personne)].filter(Boolean))];
+
+  box.innerHTML = noms.map(nom => {
+    const count = allItems.filter(i => (i.personne || "Moi") === nom).length;
+    const dbRec = allPersonnes.find(p => p.nom === nom);
+    const dbId = dbRec ? dbRec.id : "";
+
+    if (editingNom === nom) {
+      return `
+        <div class="detail-row" style="justify-content:space-between;align-items:center;gap:6px;">
+          <input type="text" class="input-rename-p" value="${esc(nom)}" style="flex:1;padding:6px 8px;border-radius:6px;border:1px solid #ccc;">
+          <button type="button" class="btn-primary btn-save-rename" data-old="${esc(nom)}" data-id="${esc(dbId)}" style="padding:6px 10px;border:none;border-radius:6px;cursor:pointer;">OK</button>
+          <button type="button" class="btn-secondary btn-cancel-p" style="padding:6px 10px;border:none;border-radius:6px;cursor:pointer;">Annuler</button>
+        </div>`;
+    }
+
+    if (confirmingDeleteNom === nom) {
+      return `
+        <div class="detail-row" style="justify-content:space-between;align-items:center;gap:6px;background:#fff2f2;padding:8px;border-radius:8px;">
+          <span style="font-size:0.9em;">Supprimer <strong>${esc(nom)}</strong> ?</span>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn-danger btn-confirm-del" data-nom="${esc(nom)}" data-id="${esc(dbId)}" style="padding:5px 10px;border:none;border-radius:6px;cursor:pointer;">Oui</button>
+            <button type="button" class="btn-secondary btn-cancel-p" style="padding:5px 10px;border:none;border-radius:6px;cursor:pointer;">Non</button>
+          </div>
+        </div>`;
+    }
+
+    return `
+      <div class="detail-row" style="justify-content:space-between;align-items:center;">
+        <div><strong>${esc(nom)}</strong> <small style="color:#8e8e93;">(${count} objet${count > 1 ? "s" : ""})</small></div>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn-secondary btn-edit-p" data-nom="${esc(nom)}" style="padding:4px 10px;border:none;border-radius:6px;cursor:pointer;">Renommer</button>
+          ${nom !== "Moi" ? `<button type="button" class="btn-danger btn-del-p" data-nom="${esc(nom)}" style="padding:4px 10px;border:none;border-radius:6px;cursor:pointer;">Suppr.</button>` : ""}
+        </div>
+      </div>`;
+  }).join("");
+
+  box.querySelectorAll(".btn-edit-p").forEach(btn => {
+    btn.addEventListener("click", () => renderPersonnesList(btn.dataset.nom, null));
+  });
+
+  box.querySelectorAll(".btn-del-p").forEach(btn => {
+    btn.addEventListener("click", () => renderPersonnesList(null, btn.dataset.nom));
+  });
+
+  box.querySelectorAll(".btn-cancel-p").forEach(btn => {
+    btn.addEventListener("click", () => renderPersonnesList());
+  });
+
+  box.querySelectorAll(".btn-save-rename").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const row = btn.closest(".detail-row");
+      const clean = row.querySelector(".input-rename-p").value.trim();
+      const oldNom = btn.dataset.old;
+      const dbId = btn.dataset.id;
+      if (!clean || clean === oldNom) { renderPersonnesList(); return; }
+      if (dbId) await sb.from("personnes").update({ nom: clean }).eq("id", dbId);
+      else await sb.from("personnes").insert([{ user_id: currentUser.id, nom: clean }]);
+      await sb.from("items").update({ personne: clean }).eq("personne", oldNom);
+      if (localStorage.getItem("selected_personne") === oldNom) localStorage.setItem("selected_personne", clean);
       await loadData();
       renderPersonnesList();
-    };
-  }
-  function renderPersonnesList() {
-    const box = document.getElementById("personnes-list");
-    if (!box) return;
-    const noms = [...new Set(["Moi", ...allPersonnes.map(p => p.nom), ...allItems.map(i => i.personne)].filter(Boolean))];
-    box.innerHTML = noms.map(nom => {
-      const count = allItems.filter(i => (i.personne || "Moi") === nom).length;
-      const dbRec = allPersonnes.find(p => p.nom === nom);
-      return "<div class=\"detail-row\" style=\"justify-content:space-between;align-items:center;\">" +
-        "<div><strong>" + esc(nom) + "</strong> <small style=\"color:#8e8e93;\">(" + count + " objet" + (count > 1 ? "s" : "") + ")</small></div>" +
-        "<div style=\"display:flex;gap:6px;\">" +
-        "<button type=\"button\" class=\"btn-secondary\" style=\"padding:4px 10px;border:none;border-radius:6px;cursor:pointer;\" onclick=\"renamePersonne(" + JSON.stringify(nom) + ", " + JSON.stringify(dbRec ? dbRec.id : "") + ")\">Renommer</button>" +
-        (nom !== "Moi" ? "<button type=\"button\" class=\"btn-danger\" style=\"padding:4px 10px;border:none;border-radius:6px;cursor:pointer;\" onclick=\"deletePersonne(" + JSON.stringify(nom) + ", " + JSON.stringify(dbRec ? dbRec.id : "") + ")\">Suppr.</button>" : "") +
-        "</div></div>";
-    }).join("");
-  }
-  window.renamePersonne = async (oldNom, dbId) => {
-    const newNom = prompt("Nouveau nom pour " + oldNom + " :", oldNom);
-    if (!newNom || !newNom.trim() || newNom.trim() === oldNom) return;
-    const clean = newNom.trim();
-    if (dbId) await sb.from("personnes").update({ nom: clean }).eq("id", dbId);
-    else await sb.from("personnes").insert([{ user_id: currentUser.id, nom: clean }]);
-    await sb.from("items").update({ personne: clean }).eq("personne", oldNom);
-    if (localStorage.getItem("selected_personne") === oldNom) localStorage.setItem("selected_personne", clean);
-    await loadData();
-    renderPersonnesList();
-  };
-  window.deletePersonne = async (nom, dbId) => {
-    if (!confirm("Supprimer " + nom + " ? (Ses objets seront réattribués à Moi)")) return;
-    if (dbId) await sb.from("personnes").delete().eq("id", dbId);
-    await sb.from("items").update({ personne: "Moi" }).eq("personne", nom);
-    if (localStorage.getItem("selected_personne") === nom) localStorage.setItem("selected_personne", "all");
-    await loadData();
-    renderPersonnesList();
-  };
+    });
+  });
 
-  initAuth();
+  box.querySelectorAll(".btn-confirm-del").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const nom = btn.dataset.nom;
+      const dbId = btn.dataset.id;
+      if (dbId) await sb.from("personnes").delete().eq("id", dbId);
+      await sb.from("items").update({ personne: "Moi" }).eq("personne", nom);
+      if (localStorage.getItem("selected_personne") === nom) localStorage.setItem("selected_personne", "all");
+      await loadData();
+      renderPersonnesList();
+    });
+  });
+}
+
+initAuth();
 
 })();
+
