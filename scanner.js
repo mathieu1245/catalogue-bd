@@ -1,6 +1,6 @@
 window.ScannerModule = (() => {
   let stream = null, scanTimer = null, ocrTimer = null, isRunning = false, barcodeBusy = false;
-  let lastCandidate = '', candidateCount = 0;
+  let lastBar = '', barCount = 0, lastOcr = '', ocrCount = 0;
 
   function setStatus(msg, type = 'searching') {
     const el = document.getElementById('scan-status');
@@ -16,26 +16,35 @@ window.ScannerModule = (() => {
       const d = Number(code.charAt(i));
       sum += (i % 2 === 0) ? d : d * 3;
     }
-    const check = (10 - (sum % 10)) % 10;
-    return check === Number(code.charAt(12));
+    return ((10 - (sum % 10)) % 10) === Number(code.charAt(12));
+  }
+
+  function isValidIsbn10(code) {
+    if (!/^\d{9}[\dX]$/.test(code)) return false;
+    let sum = 0;
+    for (let i = 0; i < 9; i++) sum += Number(code.charAt(i)) * (10 - i);
+    const last = code.charAt(9) === 'X' ? 10 : Number(code.charAt(9));
+    return (sum + last) % 11 === 0;
   }
 
   function isValidBarcode(code, mode) {
     const c = String(code || '').trim();
-    if (mode === 'bd') return /^97\d{11}$/.test(c) && isValidEan13(c);
+    if (mode === 'bd') return /^97[89]\d{10}$/.test(c) && isValidEan13(c);
     return /^\d{12,13}$/.test(c);
   }
 
   function extractCode(text, mode) {
     const raw = String(text || '');
-    const norm = raw.replace(/[Oo]/g, '0').replace(/[Il|]/g, '1').replace(/[^0-9Xx]/g, '');
+    const norm = raw.replace(/[Oo]/g, '0').replace(/[Il|]/g, '1').replace(/[^0-9Xx]/g, '').toUpperCase();
     if (mode === 'bd') {
-      const m13 = norm.match(/97\d{10}/g);
+      const m13 = norm.match(/97[89]\d{10}/g);
       if (m13) {
         for (const cand of m13) { if (isValidEan13(cand)) return cand; }
       }
-      const m10 = norm.match(/\d{9}[\dXx]/);
-      if (m10) return m10.at(0).toUpperCase();
+      const m10 = norm.match(/\d{9}[\dX]/g);
+      if (m10) {
+        for (const cand of m10) { if (isValidIsbn10(cand)) return cand; }
+      }
     } else if (mode === 'lego') {
       const mEan = norm.match(/\d{12,13}/);
       if (mEan) return mEan.at(0);
@@ -46,7 +55,8 @@ window.ScannerModule = (() => {
   }
 
   async function stopCamera() {
-    isRunning = false; barcodeBusy = false; lastCandidate = ''; candidateCount = 0;
+    isRunning = false; barcodeBusy = false;
+    lastBar = ''; barCount = 0; lastOcr = ''; ocrCount = 0;
     if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
     if (ocrTimer) { clearTimeout(ocrTimer); ocrTimer = null; }
     if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
@@ -73,7 +83,7 @@ window.ScannerModule = (() => {
 
     try {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: {facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+        stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
       } catch (e) {
         stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
       }
@@ -81,30 +91,28 @@ window.ScannerModule = (() => {
       video.srcObject = stream;
       await video.play();
       isRunning = true;
-      setStatus('Caméra active — cadrez le n. ISBN ou le code-barres...', 'searching');
+      setStatus('Caméra active — stabilisez le code-barres ou l\'ISBN...', 'searching');
 
       const handleMatch = async (code, origin) => {
         if (!isRunning || !code) return;
         await stopCamera();
-        setStatus('Détecté (' + origin + ') : ' + code, 'success');
+        setStatus('Validé (' + origin + ') : ' + code, 'success');
         onDetected(String(code));
       };
+
       const barCanvas = document.createElement('canvas');
       const barCtx = barCanvas.getContext('2d', { willReadFrequently: true });
       let nativeDetector = null;
       if ('BarcodeDetector' in window) {
-        try { nativeDetector = new BarcodeDetector({ formats: ['ean_13', 'upc_a'] }); } catch (e) {}
+        try { nativeDetector = new BarcodeDetector({ formats: ['ean_13'] }); } catch (e) {}
       }
 
-      const onBarcodeCandidate = async (raw) => {
+      const checkBarCandidate = async (raw) => {
         const clean = String(raw || '').trim();
         if (!isValidBarcode(clean, mode)) return false;
-        if (clean === lastCandidate) candidateCount++;
-        else { lastCandidate = clean; candidateCount = 1; }
-        if (candidateCount >= 2) {
-          await handleMatch(clean, 'code-barres');
-          return true;
-        }
+        if (clean === lastBar) barCount++;
+        else { lastBar = clean; barCount = 1; setStatus('Vérification code-barres : ' + clean + '...', 'searching'); }
+        if (barCount >= 2) { await handleMatch(clean, 'code-barres'); return true; }
         return false;
       };
 
@@ -121,27 +129,24 @@ window.ScannerModule = (() => {
           if (nativeDetector) {
             try {
               const res = await nativeDetector.detect(barCanvas);
-              if (res && res.length && await onBarcodeCandidate(res.at(0).rawValue)) return;
+              if (res && res.length && await checkBarCandidate(res.at(0).rawValue)) return;
             } catch (e) {}
           }
-
           if (window.Html5Qrcode) {
             const blob = await new Promise(r => barCanvas.toBlob(r, 'image/jpeg', 0.92));
             if (blob && isRunning) {
               const file = new File([blob], 'b.jpg', { type: 'image/jpeg' });
-              const qr = new Html5Qrcode('reader-hidden', {
-                useBarCodeDetectorIfSupported: false,
-                formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.UPC_A]
-              });
+              const qr = new Html5Qrcode('reader-hidden', { useBarCodeDetectorIfSupported: false, formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13] });
               try {
                 const txt = await qr.scanFile(file, false);
                 qr.clear();
-                if (txt) await onBarcodeCandidate(txt);
+                if (txt) await checkBarCandidate(txt);
               } catch (e) { try { qr.clear(); } catch (_) {} }
             }
           }
         } finally { barcodeBusy = false; }
       }, 300);
+
       const ocrCanvas = document.createElement('canvas');
       const ocrCtx = ocrCanvas.getContext('2d', { willReadFrequently: true });
       const runOcrLoop = async () => {
@@ -157,21 +162,19 @@ window.ScannerModule = (() => {
             const d = imgData.data;
             for (let i = 0; i < d.length; i += 4) {
               const lum = 0.299 * d.at(i) + 0.587 * d.at(i + 1) + 0.114 * d.at(i + 2);
-              const val = lum < 135 ? 0 : 255;
-              d.fill(val, i, i + 3);
+              d.fill(lum < 135 ? 0 : 255, i, i + 3);
             }
             ocrCtx.putImageData(imgData, 0, 0);
-            const { data: { text } } = await Tesseract.recognize(ocrCanvas, 'eng');
-            const preview = text.replace(/\s+/g, ' ').trim().slice(0, 35);
-            if (preview && isRunning) setStatus('OCR : "' + preview + '"', 'searching');
+            const { data: { text } } = await Tesseract.recognize(ocrCanvas, 'eng', { tessedit_char_whitelist: '0123456789ISBNisbnXx- ' });
             const found = extractCode(text, mode);
             if (found && isRunning) {
-              await handleMatch(found, mode === 'lego' ? 'OCR Set' : 'OCR ISBN');
-              return;
+              if (found === lastOcr) ocrCount++;
+              else { lastOcr = found; ocrCount = 1; setStatus('Vérification ISBN : ' + found + '...', 'searching'); }
+              if (ocrCount >= 2) { await handleMatch(found, mode === 'lego' ? 'OCR Set' : 'OCR ISBN'); return; }
             }
           } catch (e) {}
         }
-        if (isRunning) ocrTimer = setTimeout(runOcrLoop, 700);
+        if (isRunning) ocrTimer = setTimeout(runOcrLoop, 600);
       };
       ocrTimer = setTimeout(runOcrLoop, 400);
     } catch (err) {
@@ -186,7 +189,7 @@ window.ScannerModule = (() => {
     const mode = document.getElementById('item-categorie')?.value || 'bd';
     setStatus('Analyse de la photo...', 'searching');
     try {
-      const qr = new Html5Qrcode('reader-hidden', { useBarCodeDetectorIfSupported: false });
+      const qr = new Html5Qrcode('reader-hidden', { useBarCodeDetectorIfSupported: false, formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13] });
       const txt = await qr.scanFile(file, false);
       qr.clear();
       if (txt && isValidBarcode(txt, mode)) { setStatus('Code-barres lu : ' + txt, 'success'); onDetected(txt); return; }
@@ -194,7 +197,7 @@ window.ScannerModule = (() => {
     if (typeof Tesseract !== 'undefined') {
       try {
         setStatus('Lecture OCR sur la photo...', 'searching');
-        const { data: { text } } = await Tesseract.recognize(file, 'eng');
+        const { data: { text } } = await Tesseract.recognize(file, 'eng', { tessedit_char_whitelist: '0123456789ISBNisbnXx- ' });
         const found = extractCode(text, mode);
         if (found) { setStatus('Numéro lu : ' + found, 'success'); onDetected(found); return; }
       } catch (e) {}
