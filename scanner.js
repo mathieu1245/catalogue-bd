@@ -196,7 +196,7 @@ window.ScannerModule = (() => {
             if (found && isRunning) {
               if (found === lastOcr) ocrCount++;
               else { lastOcr = found; ocrCount = 1; setStatus('Vérification ISBN/ISSN : ' + found + '...', 'searching'); }
-              if (ocrCount >= 2) { await handleMatch(found, mode === 'lego' ? 'OCR Set' : 'OCR ISBN/ISSN'); return; }
+              if (ocrCount >= 1) { await handleMatch(found, mode === 'lego' ? 'OCR Set' : 'OCR ISBN/ISSN'); return; }
             }
           } catch (e) {}
         }
