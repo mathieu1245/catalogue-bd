@@ -1,4 +1,4 @@
-const CACHE_NAME = 'collection-v1795982164';
+const CACHE_NAME = 'collection-v1795982553';
 const ASSETS = ['./', './index.html', './style.css', './app.js', './scanner.js', './bd.js', './lego.js', './web-scraper.js', './manifest.json'];
 
 self.addEventListener('install', (e) => {
