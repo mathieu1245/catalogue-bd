@@ -206,7 +206,7 @@ window.BDModule = (() => {
         editeur: (all.find(x => x.editeur) || {}).editeur || '',
         annee: (all.find(x => x.annee) || {}).annee || '',
         code_barre: isbn13,
-        photo_url: (all.find(x => x.photo_url) || {}).photo_url || '',
+        photo_url: (all.find(x => x.source === 'Google Books' && x.photo_url) || all.find(x => x.photo_url) || {}).photo_url || '',
         notes: (all.find(x => x.notes) || {}).notes || ''
       };
       return [merged, ...all];

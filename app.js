@@ -199,7 +199,7 @@ if (r.editeur) $('item-editeur').value = r.editeur;
 if (r.annee) $('item-annee').value = r.annee;
 if (r.code_barre) $('item-code-barre').value = r.code_barre;
 if (r.notes) $('item-notes').value = r.notes;
-if (r.photo_url) { $('item-photo-url').value = r.photo_url; const p = $('item-photo-preview'); p.src = r.photo_url; p.style.display = 'block'; }
+if (r.photo_url) { $('item-photo-url').value = r.photo_url; const p = $('item-photo-preview'); p.onerror = () => { p.style.display = 'none'; $('item-photo-url').value = ''; }; p.src = r.photo_url; p.style.display = 'block'; }
 }
 $('item-photo-file').addEventListener('change', (e) => {
 const file = e.target.files ? e.target.files.item(0) : null;
