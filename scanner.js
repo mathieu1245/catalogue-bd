@@ -188,10 +188,13 @@ window.ScannerModule = (() => {
             const d = imgData.data;
             for (let i = 0; i < d.length; i += 4) {
               const lum = 0.299 * d.at(i) + 0.587 * d.at(i + 1) + 0.114 * d.at(i + 2);
-              d.fill(lum < 135 ? 0 : 255, i, i + 3);
+              const c = Math.max(0, Math.min(255, (lum - 128) * 1.4 + 128));
+              d.fill(c, i, i + 3);
             }
             ocrCtx.putImageData(imgData, 0, 0);
             const { data: { text } } = await Tesseract.recognize(ocrCanvas, 'eng');
+            const prev = text.replace(/\s+/g, ' ').trim().slice(0, 32);
+            if (prev && isRunning) setStatus('OCR : "' + prev + '"', 'searching');
             const found = extractCode(text, mode);
             if (found && isRunning) {
               if (found === lastOcr) ocrCount++;
