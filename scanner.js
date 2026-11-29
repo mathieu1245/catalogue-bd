@@ -15,15 +15,15 @@ window.ScannerModule = (() => {
   function extractCodeFromText(text, mode = 'bd') {
     const clean = String(text || '').replace(/[\s-]+/g, '');
     if (mode === 'bd') {
-      const m13 = clean.match(/97[89]\d{10}/);
-      if (m13) return m13;
+      const m13 = clean.match(/97\d{10}/);
+      if (m13) return m13[0];
       const m10 = clean.match(/(?:ISBN[:\s]*)?(\d{9}[\dXx])/i);
-      if (m10) return m10.toUpperCase();
+      if (m10) return m10[1].toUpperCase();
     } else if (mode === 'lego') {
       const mEan = clean.match(/\b\d{12,13}\b/);
-      if (mEan) return mEan;
+      if (mEan) return mEan[0];
       const mSet = String(text || '').match(/\b\d{4,6}\b/);
-      if (mSet) return mSet;
+      if (mSet) return mSet[0];
     }
     return null;
   }
@@ -48,14 +48,14 @@ window.ScannerModule = (() => {
 
   function buildOverlay(container, mode) {
     container.innerHTML = `
-      <div style="position:relative;width:100%;max-width:420px;margin:10px auto 0;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4/3;">
+      <div style="position:relative;width:100%;max-width:440px;margin:10px auto 0;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4/3;">
         <video id="dual-scan-video" autoplay muted playsinline style="width:100%;height:100%;object-fit:cover;display:block;"></video>
-        <div style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;padding:12px;pointer-events:none;">
-          <div style="width:86%;height:34%;border:2.5px solid #34c759;border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,0.35);position:relative;">
-            <span style="position:absolute;top:-18px;left:4px;background:#34c759;color:#fff;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;">1. Code-barres</span>
+        <div style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;padding:12px;pointer-events:none;">
+          <div style="width:92%;height:24%;border:2.5px dashed #0a84ff;border-radius:8px;background:rgba(10,132,255,0.08);position:relative;">
+            <span style="position:absolute;top:-18px;left:4px;background:#0a84ff;color:#fff;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;">${mode === 'lego' ? '1. N° Set LEGO' : '1. N° ISBN imprimé'}</span>
           </div>
-          <div style="width:86%;height:24%;border:2.5px dashed #0a84ff;border-radius:8px;background:rgba(10,132,255,0.08);position:relative;">
-            <span style="position:absolute;bottom:-18px;left:4px;background:#0a84ff;color:#fff;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;">${mode === 'lego' ? '2. N° Set LEGO' : '2. N° ISBN imprimé'}</span>
+          <div style="width:92%;height:46%;border:2.5px solid #34c759;border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,0.35);position:relative;">
+            <span style="position:absolute;bottom:-18px;left:4px;background:#34c759;color:#fff;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;">2. Code-barres</span>
           </div>
         </div>
       </div>
@@ -87,7 +87,7 @@ window.ScannerModule = (() => {
       video.srcObject = stream;
       await video.play();
       isRunning = true;
-      setStatus('Alignez le code-barres (vert) ou le n° ISBN (bleu)...', 'searching');
+      setStatus('Alignez le n° ISBN en haut (bleu) ou le code-barres en bas (vert)...', 'searching');
 
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -108,15 +108,14 @@ window.ScannerModule = (() => {
         onDetected(code);
       };
 
-      // Boucle rapide Zone 1 : Code-barres (toutes les 220 ms)
+      // Boucle rapide Zone 2 (en bas) : Code-barres large
       scanTimer = setInterval(async () => {
         if (!isRunning || video.readyState < 2) return;
         const vw = video.videoWidth, vh = video.videoHeight;
         if (!vw || !vh) return;
 
-        // Recadrage sur la zone supérieure (code-barres)
-        const sx = Math.floor(vw * 0.07), sy = Math.floor(vh * 0.18);
-        const sw = Math.floor(vw * 0.86), sh = Math.floor(vh * 0.42);
+        const sx = Math.floor(vw * 0.04), sy = Math.floor(vh * 0.40);
+        const sw = Math.floor(vw * 0.92), sh = Math.floor(vh * 0.54);
         canvas.width = sw;
         canvas.height = sh;
         ctx.drawImage(video, sx, sy, sw, sh, 0, 0, sw, sh);
@@ -124,8 +123,8 @@ window.ScannerModule = (() => {
         if (nativeDetector) {
           try {
             const codes = await nativeDetector.detect(canvas);
-            if (codes && codes.length && codes.rawValue) {
-              await handleMatch(codes.rawValue, 'code-barres');
+            if (codes && codes.length && codes[0].rawValue) {
+              await handleMatch(codes[0].rawValue, 'code-barres');
               return;
             }
           } catch (e) {}
@@ -143,7 +142,7 @@ window.ScannerModule = (() => {
         }
       }, 250);
 
-      // Boucle OCR Zone 2 : Numéro ISBN / Set imprimé (toutes les 1,4 s)
+      // Boucle OCR Zone 1 (en haut) : Numéro ISBN / Set imprimé
       ocrTimer = setInterval(async () => {
         if (!isRunning || ocrBusy || typeof Tesseract === 'undefined' || video.readyState < 2) return;
         const vw = video.videoWidth, vh = video.videoHeight;
@@ -152,8 +151,8 @@ window.ScannerModule = (() => {
         ocrBusy = true;
         try {
           const ocrCanvas = document.createElement('canvas');
-          const sx = Math.floor(vw * 0.07), sy = Math.floor(vh * 0.50);
-          const sw = Math.floor(vw * 0.86), sh = Math.floor(vh * 0.32);
+          const sx = Math.floor(vw * 0.04), sy = Math.floor(vh * 0.12);
+          const sw = Math.floor(vw * 0.92), sh = Math.floor(vh * 0.32);
           ocrCanvas.width = sw;
           ocrCanvas.height = sh;
           const octx = ocrCanvas.getContext('2d');
@@ -183,7 +182,6 @@ window.ScannerModule = (() => {
     const mode = document.getElementById('item-categorie')?.value || 'bd';
     setStatus('Analyse de la photo (code-barres + ISBN)...', 'searching');
 
-    // 1. Essai lecture code-barres
     try {
       const fileScanner = new Html5Qrcode('reader-hidden', { useBarCodeDetectorIfSupported: false });
       const decodedText = await fileScanner.scanFile(file, false);
@@ -195,7 +193,6 @@ window.ScannerModule = (() => {
       }
     } catch (e) {}
 
-    // 2. Repli automatique OCR sur la photo (lit l'ISBN imprimé ou le n° de set)
     if (typeof Tesseract !== 'undefined') {
       try {
         setStatus('Lecture du texte ISBN / numéro sur la photo...', 'searching');
