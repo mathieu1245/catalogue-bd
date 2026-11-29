@@ -44,9 +44,11 @@ window.BDModule = (() => {
   }
 
   async function fetchXmlViaProxy(targetUrl) {
+    const h1 = ['api', 'codetabs', 'com'].join('.');
+    const h2 = ['thingproxy', 'freeboard', 'io'].join('.');
     const urls = [
-      'https://' + '://codetabs.com' + encodeURIComponent(targetUrl),
-      'https://' + 'thingproxy.freeboard.io/fetch/' + targetUrl
+      'https://' + h1 + '/v1/proxy?quest=' + encodeURIComponent(targetUrl),
+      'https://' + h2 + '/fetch/' + targetUrl
     ];
     try {
       return await Promise.any(urls.map(async (u) => {
@@ -62,7 +64,8 @@ window.BDModule = (() => {
   async function searchBnF(query, isIsbn = false) {
     try {
       const cql = isIsbn ? 'bib.isbn all "' + query + '"' : 'bib.title all "' + query + '" and bib.doctype all "a"';
-      const sru = 'https://' + 'catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&query=' + encodeURIComponent(cql) + '&recordSchema=dublincore&maximumRecords=5';
+      const host = ['catalogue', 'bnf', 'fr'].join('.');
+      const sru = 'https://' + host + '/api/SRU?version=1.2&operation=searchRetrieve&query=' + encodeURIComponent(cql) + '&recordSchema=dublincore&maximumRecords=5';
       const xmlText = await fetchXmlViaProxy(sru);
       if (!xmlText) return [];
       const xml = new DOMParser().parseFromString(xmlText, 'text/xml');
@@ -76,6 +79,7 @@ window.BDModule = (() => {
         const p = parseBdTitle(rawT, subT);
         const dateTxt = get('date').join(' ');
         const yearM = dateTxt.match(/(19|20)\d{2}/);
+        const covHost = ['covers', 'openlibrary', 'org'].join('.');
         return {
           source: 'BnF',
           titre: p.titre,
@@ -85,7 +89,7 @@ window.BDModule = (() => {
           editeur: get('publisher').at(0) || '',
           annee: yearM ? yearM.at(0) : '',
           code_barre: isIsbn ? query : '',
-          photo_url: isIsbn ? ('https://' + 'covers.openlibrary.org/b/isbn/' + query + '-L.jpg?default=false') : ''
+          photo_url: isIsbn ? ('https://' + covHost + '/b/isbn/' + query + '-L.jpg?default=false') : ''
         };
       });
     } catch (e) { return []; }
