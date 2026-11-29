@@ -31,7 +31,16 @@ window.ScannerModule = (() => {
     btnStop.style.display = 'inline-block';
     setStatus('Démarrage de la caméra...', 'searching');
 
-    const config = { fps: 10, qrbox: { width: 250, height: 120 } };
+    const config = {
+      fps: 15,
+      qrbox: (viewfinderWidth, viewfinderHeight) => {
+        const w = Math.min(Math.floor(viewfinderWidth * 0.85), 360);
+        const h = Math.min(Math.floor(viewfinderHeight * 0.55), 180);
+        return { width: Math.max(w, 200), height: Math.max(h, 110) };
+      },
+      experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+    };
+
     const onSuccess = async (decodedText) => {
       await stopCamera();
       setStatus('Code détecté : ' + decodedText, 'success');
@@ -40,7 +49,7 @@ window.ScannerModule = (() => {
 
     try {
       html5QrCode = new Html5Qrcode('reader-container', {
-        useBarCodeDetectorIfSupported: false,
+        useBarCodeDetectorIfSupported: true,
         formatsToSupport: [
           Html5QrcodeSupportedFormats.EAN_13,
           Html5QrcodeSupportedFormats.EAN_8,
@@ -51,20 +60,23 @@ window.ScannerModule = (() => {
       });
 
       try {
-        // 1. Caméra arrière (téléphone / tablette)
-        await html5QrCode.start({ facingMode: 'environment' }, config, onSuccess, () => {});
+        await html5QrCode.start(
+          { facingMode: 'environment' },
+          { ...config, videoConstraints: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } },
+          onSuccess,
+          () => {}
+        );
       } catch (e1) {
-        // 2. Repli automatique sur webcam intégrée (MacBook / PC)
         const cameras = await Html5Qrcode.getCameras();
         if (!cameras || cameras.length === 0) throw new Error('Aucune caméra détectée');
         await html5QrCode.start(cameras.at(0).id, config, onSuccess, () => {});
       }
 
       isRunning = true;
-      setStatus('Placez le code-barres devant la caméra...', 'searching');
+      setStatus('Placez le code-barres dans le cadre...', 'searching');
     } catch (err) {
       await stopCamera();
-      setStatus('Caméra bloquée ou absente (' + (err.message || err) + '). Autorisez la caméra dans Safari ou utilisez Photo.', 'error');
+      setStatus('Caméra indisponible (' + (err.message || err) + '). Utilisez le bouton Photo.', 'error');
     }
   }
 
@@ -74,7 +86,7 @@ window.ScannerModule = (() => {
     setStatus('Analyse de la photo en cours...', 'searching');
 
     try {
-      const fileScanner = new Html5Qrcode('reader-hidden', { useBarCodeDetectorIfSupported: false });
+      const fileScanner = new Html5Qrcode('reader-hidden', { useBarCodeDetectorIfSupported: true });
       const decodedText = await fileScanner.scanFile(file, false);
       fileScanner.clear();
       setStatus('Code-barres lu sur la photo : ' + decodedText, 'success');

@@ -3,52 +3,16 @@ window.BDModule = (() => {
     return String(raw || '').replace(/[^0-9Xx]/g, '').toUpperCase();
   }
 
-  // 1. Recherche sur la Bibliothèque nationale de France (BnF SRU)
-  async function searchBnF(query, isIsbn = false) {
-    try {
-      const cql = isIsbn
-        ? `bib.isbn all "${query}"`
-        : `bib.title all "${query}" and bib.doctype all "a"`;
-      const url = `https://bnf.fr{encodeURIComponent(cql)}&recordSchema=dublincore&maximumRecords=6`;
-      const res = await fetch(url);
-      const text = await res.text();
-      const xml = new DOMParser().parseFromString(text, 'text/xml');
-      const records = Array.from(xml.getElementsByTagNameNS('*', 'dc'));
-
-      return records.map((dc) => {
-        const getTag = (name) => dc.getElementsByTagNameNS('*', name)[0]?.textContent?.trim() || '';
-        const rawTitle = getTag('title');
-        const parts = rawTitle.split('/').map((s) => s.trim());
-        const titre = parts[0] || 'Sans titre';
-        const tomeMatch = titre.match(/(?:tome|t\.|vol\.|#)\s*(\d+)/i);
-
-        return {
-          source: 'BnF',
-          titre: titre,
-          serie: '',
-          numero: tomeMatch ? tomeMatch[1] : '',
-          auteur_marque: getTag('creator').replace(/\.$/, ''),
-          editeur: getTag('publisher'),
-          annee: (getTag('date').match(/\d{4}/) || [''])[0],
-          code_barre: isIsbn ? query : '',
-          photo_url: isIsbn ? `https://openlibrary.org{query}-L.jpg?default=false` : ''
-        };
-      });
-    } catch (e) {
-      console.warn('Erreur BnF:', e);
-      return [];
-    }
-  }
-
-  // 2. Recherche sur Google Books API (avec votre clé config.js)
   async function searchGoogleBooks(query, isIsbn = false) {
     try {
       const apiKey = window.APP_CONFIG?.GOOGLE_BOOKS_API_KEY;
       const q = isIsbn ? `isbn:${query}` : query;
-      let url = `https://googleapis.com{encodeURIComponent(q)}&maxResults=8&langRestrict=fr`;
+      let url = `https://googleapis.com{encodeURIComponent(q)}&maxResults=8`;
+      if (!isIsbn) url += '&langRestrict=fr';
       if (apiKey) url += `&key=${encodeURIComponent(apiKey)}`;
 
       const res = await fetch(url);
+      if (!res.ok) return [];
       const data = await res.json();
       if (!data.items) return [];
 
@@ -77,25 +41,60 @@ window.BDModule = (() => {
     }
   }
 
+  async function searchOpenLibrary(query, isIsbn = false) {
+    try {
+      const url = isIsbn
+        ? `https://openlibrary.org{encodeURIComponent(query)}&limit=5`
+        : `https://openlibrary.org{encodeURIComponent(query)}&limit=6`;
+      const res = await fetch(url);
+      if (!res.ok) return [];
+      const data = await res.json();
+      if (!data.docs || !data.docs.length) return [];
+
+      return data.docs.map((doc) => {
+        const isbnFound = isIsbn ? query : (doc.isbn ? doc.isbn[0] : '');
+        const coverUrl = doc.cover_i
+          ? `https://openlibrary.org{doc.cover_i}-L.jpg`
+          : (isbnFound ? `https://openlibrary.org{isbnFound}-L.jpg` : '');
+        const tomeMatch = (doc.title || '').match(/(?:tome|t\.|vol\.|#)\s*(\d+)/i);
+
+        return {
+          source: 'Open Library',
+          titre: doc.title || 'Sans titre',
+          serie: '',
+          numero: tomeMatch ? tomeMatch[1] : '',
+          auteur_marque: (doc.author_name || []).join(', '),
+          editeur: (doc.publisher || [])[0] || '',
+          annee: doc.first_publish_year ? String(doc.first_publish_year) : '',
+          code_barre: isbnFound,
+          photo_url: coverUrl
+        };
+      });
+    } catch (e) {
+      console.warn('Erreur Open Library:', e);
+      return [];
+    }
+  }
+
   async function lookupByIsbn(rawCode) {
     const isbn = cleanIsbn(rawCode);
     if (!isbn) return [];
-    ScannerModule.setStatus(`Recherche de l'ISBN ${isbn} (BnF + Google Books)...`, 'searching');
-    const [bnfResults, googleResults] = await Promise.all([
-      searchBnF(isbn, true),
-      searchGoogleBooks(isbn, true)
+    ScannerModule.setStatus(`Recherche de l'ISBN ${isbn}...`, 'searching');
+    const [googleResults, olResults] = await Promise.all([
+      searchGoogleBooks(isbn, true),
+      searchOpenLibrary(isbn, true)
     ]);
-    return [...bnfResults, ...googleResults];
+    return [...googleResults, ...olResults];
   }
 
   async function lookupByTitle(title) {
     if (!title.trim()) return [];
     ScannerModule.setStatus(`Recherche "${title}"...`, 'searching');
-    const [googleResults, bnfResults] = await Promise.all([
+    const [googleResults, olResults] = await Promise.all([
       searchGoogleBooks(title, false),
-      searchBnF(title, false)
+      searchOpenLibrary(title, false)
     ]);
-    return [...googleResults, ...bnfResults];
+    return [...googleResults, ...olResults];
   }
 
   return { lookupByIsbn, lookupByTitle, cleanIsbn };

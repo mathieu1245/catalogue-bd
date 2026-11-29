@@ -1,5 +1,4 @@
 window.LegoModule = (() => {
-  // Recherche via l'API officielle Brickset v3 (par numéro de set ex: "75192" ou code-barres EAN)
   async function searchBrickset(query) {
     const apiKey = window.APP_CONFIG?.BRICKSET_API_KEY;
     if (!apiKey) {
@@ -12,7 +11,6 @@ window.LegoModule = (() => {
 
     ScannerModule.setStatus(`Recherche Brickset pour "${clean}"...`, 'searching');
 
-    // Si c'est un code-barres long (12-13 chiffres), on cherche par EAN/UPC, sinon par numéro de set
     const isBarcode = /^\d{12,13}$/.test(clean);
     const paramsObj = isBarcode
       ? { extendedData: 1, query: clean }
@@ -54,7 +52,6 @@ window.LegoModule = (() => {
     }
   }
 
-  // Lecture OCR d'un numéro de set (4 à 6 chiffres) sur une photo de boîte LEGO
   async function extractSetNumberFromPhoto(file, onFound) {
     if (typeof Tesseract === 'undefined') {
       ScannerModule.setStatus('OCR non chargé. Saisissez le numéro de set manuellement.', 'error');
@@ -63,7 +60,6 @@ window.LegoModule = (() => {
     ScannerModule.setStatus('Lecture du numéro de set sur la photo (OCR)...', 'searching');
     try {
       const { data: { text } } = await Tesseract.recognize(file, 'eng');
-      // On privilégie les nombres à 5 chiffres (standard LEGO actuel), puis 4 ou 6 chiffres
       const fiveDigits = text.match(/\b\d{5}\b/);
       const otherDigits = text.match(/\b\d{4,6}\b/);
       const detected = fiveDigits ? fiveDigits[0] : (otherDigits ? otherDigits[0] : null);
