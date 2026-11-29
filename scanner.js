@@ -27,6 +27,14 @@ window.ScannerModule = (() => {
     return (sum + last) % 11 === 0;
   }
 
+  function isValidIssn8(code) {
+    if (!/^\d{7}[\dX]$/.test(code)) return false;
+    let sum = 0;
+    for (let i = 0; i < 7; i++) sum += Number(code.charAt(i)) * (8 - i);
+    const last = code.charAt(7) === 'X' ? 10 : Number(code.charAt(7));
+    return (sum + last) % 11 === 0;
+  }
+
   function isValidBarcode(code, mode) {
     const c = String(code || '').trim();
     if (mode === 'bd') return /^97[89]\d{10}$/.test(c) && isValidEan13(c);
@@ -34,16 +42,34 @@ window.ScannerModule = (() => {
   }
 
   function extractCode(text, mode) {
-    const raw = String(text || '');
-    const norm = raw.replace(/[Oo]/g, '0').replace(/[Il|]/g, '1').replace(/[^0-9Xx]/g, '').toUpperCase();
+    const raw = String(text || '').toUpperCase();
+    const norm = raw.replace(/[OQ]/g, '0').replace(/[IL|]/g, '1').replace(/[^0-9X]/g, '');
     if (mode === 'bd') {
+      // 1. ISBN-13 (978 ou 979) avec clé valide
       const m13 = norm.match(/97[89]\d{10}/g);
       if (m13) {
         for (const cand of m13) { if (isValidEan13(cand)) return cand; }
       }
-      const m10 = norm.match(/\d{9}[\dX]/g);
-      if (m10) {
-        for (const cand of m10) { if (isValidIsbn10(cand)) return cand; }
+      // 2. ISBN-10 français (commençant par 2) ou précédé de ISBN avec clé modulo 11 valide
+      const m10All = norm.match(/2\d{8}[\dX]/g);
+      if (m10All) {
+        for (const cand of m10All) { if (isValidIsbn10(cand)) return cand; }
+      }
+      const isbnTag = raw.match(/ISBN[\s:.-]*([0-9OIl|\s-]{9,17}[0-9X])/);
+      if (isbnTag) {
+        const cleanTag = isbnTag.at(1).replace(/[OQ]/g, '0').replace(/[IL|]/g, '1').replace(/[^0-9X]/g, '');
+        if (cleanTag.length === 13 && isValidEan13(cleanTag)) return cleanTag;
+        if (cleanTag.length === 10 && isValidIsbn10(cleanTag)) return cleanTag;
+      }
+      // 3. ISSN (XXXX-XXXX ou 977...)
+      const issnTag = raw.match(/ISSN[\s:.-]*([0-9OIl|\s-]{7,10}[0-9X])/);
+      if (issnTag) {
+        const cleanIssn = issnTag.at(1).replace(/[OQ]/g, '0').replace(/[IL|]/g, '1').replace(/[^0-9X]/g, '');
+        if (cleanIssn.length === 8 && isValidIssn8(cleanIssn)) return cleanIssn.slice(0, 4) + '-' + cleanIssn.slice(4);
+      }
+      const m977 = norm.match(/977\d{10}/g);
+      if (m977) {
+        for (const cand of m977) { if (isValidEan13(cand)) return cand; }
       }
     } else if (mode === 'lego') {
       const mEan = norm.match(/\d{12,13}/);
@@ -70,12 +96,12 @@ window.ScannerModule = (() => {
     const container = document.getElementById('reader-container');
     const btnStop = document.getElementById('btn-stop-scan');
     const mode = document.getElementById('item-categorie')?.value || 'bd';
-    const labelOcr = mode === 'lego' ? '1. N. Set LEGO' : '1. N. ISBN imprimé';
+    const labelOcr = mode === 'lego' ? '1. N. Set LEGO' : '1. N. ISBN / ISSN';
     container.innerHTML = '<div style="position:relative;width:100%;max-width:440px;margin:10px auto 0;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4/3;">' +
       '<video id="dual-scan-video" autoplay muted playsinline style="width:100%;height:100%;object-fit:cover;display:block;"></video>' +
       '<div style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;padding:12px;pointer-events:none;">' +
       '<div style="width:92%;height:26%;border:2.5px dashed #0a84ff;border-radius:8px;background:rgba(10,132,255,0.1);position:relative;"><span style="position:absolute;top:-18px;left:4px;background:#0a84ff;color:#fff;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;">' + labelOcr + '</span></div>' +
-      '<div style="width:92%;height:46%;border:2.5px solid #34c759;border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,0.35);position:relative;"><span style="position:absolute;bottom:-18px;left:4px;background:#34c759;color:#fff;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;">2. Code-barres</span></div>' +
+      '<div style="width:92%;height:46%;border:2.5px solid #34c759;border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,0.35);position:relative;"><span style="position:absolute;bottom:-18px;left:4px;background:#34c759;color:#fff;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;">2. Code-barres (978/979)</span></div>' +
       '</div></div>';
     container.classList.add('active');
     btnStop.style.display = 'inline-block';
@@ -91,7 +117,7 @@ window.ScannerModule = (() => {
       video.srcObject = stream;
       await video.play();
       isRunning = true;
-      setStatus('Caméra active — stabilisez le code-barres ou l\'ISBN...', 'searching');
+      setStatus('Cadrez l\'ISBN en haut (bleu) ou le code-barres 978 en bas (vert)...', 'searching');
 
       const handleMatch = async (code, origin) => {
         if (!isRunning || !code) return;
@@ -165,18 +191,18 @@ window.ScannerModule = (() => {
               d.fill(lum < 135 ? 0 : 255, i, i + 3);
             }
             ocrCtx.putImageData(imgData, 0, 0);
-            const { data: { text } } = await Tesseract.recognize(ocrCanvas, 'eng', { tessedit_char_whitelist: '0123456789ISBNisbnXx- ' });
+            const { data: { text } } = await Tesseract.recognize(ocrCanvas, 'eng');
             const found = extractCode(text, mode);
             if (found && isRunning) {
               if (found === lastOcr) ocrCount++;
-              else { lastOcr = found; ocrCount = 1; setStatus('Vérification ISBN : ' + found + '...', 'searching'); }
-              if (ocrCount >= 2) { await handleMatch(found, mode === 'lego' ? 'OCR Set' : 'OCR ISBN'); return; }
+              else { lastOcr = found; ocrCount = 1; setStatus('Vérification ISBN/ISSN : ' + found + '...', 'searching'); }
+              if (ocrCount >= 2) { await handleMatch(found, mode === 'lego' ? 'OCR Set' : 'OCR ISBN/ISSN'); return; }
             }
           } catch (e) {}
         }
-        if (isRunning) ocrTimer = setTimeout(runOcrLoop, 600);
+        if (isRunning) ocrTimer = setTimeout(runOcrLoop, 500);
       };
-      ocrTimer = setTimeout(runOcrLoop, 400);
+      ocrTimer = setTimeout(runOcrLoop, 300);
     } catch (err) {
       await stopCamera();
       setStatus('Caméra indisponible (' + (err.message || err) + '). Utilisez Photo.', 'error');
@@ -188,22 +214,22 @@ window.ScannerModule = (() => {
     await stopCamera();
     const mode = document.getElementById('item-categorie')?.value || 'bd';
     setStatus('Analyse de la photo...', 'searching');
+    if (typeof Tesseract !== 'undefined') {
+      try {
+        setStatus('Lecture ISBN / ISSN sur la photo...', 'searching');
+        const { data: { text } } = await Tesseract.recognize(file, 'eng');
+        const found = extractCode(text, mode);
+        if (found) { setStatus('Numéro lu : ' + found, 'success'); onDetected(found); return; }
+      } catch (e) {}
+    }
     try {
       const qr = new Html5Qrcode('reader-hidden', { useBarCodeDetectorIfSupported: false, formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13] });
       const txt = await qr.scanFile(file, false);
       qr.clear();
       if (txt && isValidBarcode(txt, mode)) { setStatus('Code-barres lu : ' + txt, 'success'); onDetected(txt); return; }
     } catch (e) {}
-    if (typeof Tesseract !== 'undefined') {
-      try {
-        setStatus('Lecture OCR sur la photo...', 'searching');
-        const { data: { text } } = await Tesseract.recognize(file, 'eng', { tessedit_char_whitelist: '0123456789ISBNisbnXx- ' });
-        const found = extractCode(text, mode);
-        if (found) { setStatus('Numéro lu : ' + found, 'success'); onDetected(found); return; }
-      } catch (e) {}
-    }
     if (typeof onFallbackOcr === 'function') onFallbackOcr(file);
-    else setStatus('Aucun code-barres ni numéro valide détecté sur la photo.', 'error');
+    else setStatus('Aucun numéro ISBN/ISSN ni code-barres valide détecté sur la photo.', 'error');
   }
 
   return { startCamera, stopCamera, scanFromFile, setStatus };
