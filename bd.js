@@ -9,12 +9,19 @@ window.BDModule = (() => {
     let numero = '';
     const tomeMatch = (t + ' ' + serie).match(/(?:tome|t\.?|vol\.?|n\u00b0|no|#)\s*(\d+)/i);
     if (tomeMatch) numero = tomeMatch.at(1);
-    const parts = t.split(/\s+[-–:]\s*/);
-    if (parts.length >= 2) {
-      if (!serie) serie = parts.at(0).replace(/[,-]$/, '').trim();
-      if (!numero) {
-        const n2 = parts.at(1).match(/^(\d+)(?:[.,-:\s]|$)/);
-        if (n2) numero = n2.at(1);
+    const dotNum = t.match(/^([^.;:–-]+)[.;]\s*(\d{1,3})\s*[,:-]\s*(.+)$/);
+    if (dotNum) {
+      if (!serie) serie = dotNum.at(1).trim();
+      if (!numero) numero = dotNum.at(2).trim();
+      t = dotNum.at(3).trim();
+    } else {
+      const parts = t.split(/\s+[-–:]\s*/);
+      if (parts.length >= 2) {
+        if (!serie) serie = parts.at(0).replace(/[,-]$/, '').trim();
+        if (!numero) {
+          const n2 = parts.at(1).match(/^(\d+)(?:[.,-:\s]|$)/);
+          if (n2) numero = n2.at(1);
+        }
       }
     }
     if (!numero) {
@@ -27,24 +34,43 @@ window.BDModule = (() => {
     return { titre: t || 'Sans titre', serie, numero };
   }
 
+  async function fetchXmlViaProxy(targetUrl) {
+    const p1 = 'https://' + 'api.allorigins.win/get?url=' + encodeURIComponent(targetUrl);
+    const p2 = 'https://' + '://codetabs.com' + encodeURIComponent(targetUrl);
+    try {
+      const r1 = await fetch(p1);
+      if (r1.ok) {
+        const j = await r1.json();
+        if (j && j.contents && j.contents.includes('<')) return j.contents;
+      }
+    } catch (e) {}
+    try {
+      const r2 = await fetch(p2);
+      if (r2.ok) {
+        const txt = await r2.text();
+        if (txt && txt.includes('<')) return txt;
+      }
+    } catch (e) {}
+    return null;
+  }
+
   async function searchBnF(query, isIsbn = false) {
     try {
       const cql = isIsbn ? 'bib.isbn all "' + query + '"' : 'bib.title all "' + query + '" and bib.doctype all "a"';
-      const sru = 'catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&query=' + encodeURIComponent(cql) + '&recordSchema=dublincore&maximumRecords=5';
-      const proxy = 'api.allorigins.win/get?url=' + encodeURIComponent('https://' + sru);
-      const res = await fetch('https://' + proxy);
-      if (!res.ok) return [];
-      const json = await res.json();
-      if (!json?.contents) return [];
-      const xml = new DOMParser().parseFromString(json.contents, 'text/xml');
+      const sru = 'https://' + 'catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&query=' + encodeURIComponent(cql) + '&recordSchema=dublincore&maximumRecords=5';
+      const xmlText = await fetchXmlViaProxy(sru);
+      if (!xmlText) return [];
+      const xml = new DOMParser().parseFromString(xmlText, 'text/xml');
       const recs = Array.from(xml.getElementsByTagNameNS('*', 'dc'));
       return recs.map((dc) => {
         const get = (n) => Array.from(dc.getElementsByTagNameNS('*', n)).map(e => e.textContent.trim()).filter(Boolean);
         const titles = get('title');
+        const rels = get('relation');
         const rawT = (titles.at(0) || '').split(' / ').at(0);
-        const p = parseBdTitle(rawT, titles.at(1) || '');
+        const subT = titles.at(1) || rels.at(0) || '';
+        const p = parseBdTitle(rawT, subT);
         const dateTxt = get('date').join(' ');
-        const yearM = dateTxt.indexOf() >= 0 ? dateTxt.match(/(19|20)\d{2}/) : null;
+        const yearM = dateTxt.match(/(19|20)\d{2}/);
         return {
           source: 'BnF',
           titre: p.titre,
@@ -54,7 +80,7 @@ window.BDModule = (() => {
           editeur: get('publisher').at(0) || '',
           annee: yearM ? yearM.at(0) : '',
           code_barre: isIsbn ? query : '',
-          photo_uro: isIsbn ? ('https://' + 'covers.openlibrary.org/b/isbn/' + query + '-L.jpg?default=false') : ''
+          photo_url: isIsbn ? ('https://' + 'covers.openlibrary.org/b/isbn/' + query + '-L.jpg?default=false') : ''
         };
       });
     } catch (e) { return []; }

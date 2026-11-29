@@ -163,8 +163,9 @@ window.ScannerModule = (() => {
                 src: dataUrl,
                 numOfWorkers: 0,
                 locate: true,
-                inputStream: { size: 800 },
-                decoder: { readers: ['ean_reader'] }
+                locator: { patchSize: 'large', halfSample: false },
+                inputStream: { size: 960 },
+                decoder: { readers: ['ean_reader', 'upc_reader'] }
               }, async (result) => {
                 if (result && result.codeResult && result.codeResult.code) {
                   await checkBarCandidate(result.codeResult.code);
