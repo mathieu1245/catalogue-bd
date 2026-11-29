@@ -44,21 +44,20 @@ window.BDModule = (() => {
   }
 
   async function fetchXmlViaProxy(targetUrl) {
-    const h1 = ['api', 'codetabs', 'com'].join('.');
-    const h2 = ['thingproxy', 'freeboard', 'io'].join('.');
-    const urls = [
-      'https://' + h1 + '/v1/proxy?quest=' + encodeURIComponent(targetUrl),
-      'https://' + h2 + '/fetch/' + targetUrl
-    ];
-    try {
-      return await Promise.any(urls.map(async (u) => {
-        const res = await fetch(u);
-        if (!res.ok) throw new Error('err');
-        const txt = await res.text();
-        if (!txt || !txt.includes('<srw:searchRetrieveResponse')) throw new Error('bad');
-        return txt;
-      }));
-    } catch (e) { return null; }
+    const sbUrl = (window.APP_CONFIG?.SUPABASE_URL || '').replace(/\/$/, '');
+    const sbKey = window.APP_CONFIG?.SUPABASE_ANON_KEY || '';
+    if (sbUrl && sbKey) {
+      try {
+        const res = await fetch(sbUrl + '/functions/v1/proxy?url=' + encodeURIComponent(targetUrl), {
+          headers: { 'apikey': sbKey, 'Authorization': 'Bearer ' + sbKey }
+        });
+        if (res.ok) {
+          const txt = await res.text();
+          if (txt && txt.includes('<srw:searchRetrieveResponse')) return txt;
+        }
+      } catch (e) {}
+    }
+    return null;
   }
 
   async function searchBnF(query, isIsbn = false) {
