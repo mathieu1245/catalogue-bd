@@ -11,139 +11,94 @@ window.LegoModule = (() => {
     } catch (e) { return null; }
   }
 
-  async function fetchLegoFrTitle(setNum) {
-    if (!setNum) return null;
-    const h = ['www', 'lego', 'com'].join('.');
-    const html = await fetchViaSupabaseProxy('https://' + h + '/fr-fr/product/' + encodeURIComponent(setNum));
-    if (!html) return null;
-    const doc = new DOMParser().parseFromString(html, 'text/html');
-    const ogTitle = doc.querySelector('meta[property="og:title"]')?.getAttribute('content') || '';
-    const ogImage = doc.querySelector('meta[property="og:image"]')?.getAttribute('content') || '';
-    const clean = ogTitle.replace(/\s*\|\s*Boutique LEGO.*$/i, '').replace(new RegExp('^' + setNum + '\s*[-:]?\s*'), '').trim();
-    if (!clean || /page introuvable|not found|lego\.com/i.test(clean)) return null;
-    return { titre: clean, photo_url: ogImage };
-  }
-
-  async function fetchFromBrickset(query, isBarcode) {
-    const host = ['brickset', 'com'].join('.');
-    const imgHost = ['images', 'brickset', 'com'].join('.');
-    const baseNum = query.replace(/-\d+$/, '');
-    const setFull = query.includes('-') ? query : (query + '-1');
-    const targetUrl = isBarcode
-      ? ('https://' + host + '/sets?query=' + encodeURIComponent(query))
-      : ('https://' + host + '/sets/' + encodeURIComponent(setFull));
-
-    const html = await fetchViaSupabaseProxy(targetUrl);
-    if (!html) return null;
-
+  function parseBricksetPage(html, fallbackNum, fallbackBarcode) {
     const doc = new DOMParser().parseFromString(html, 'text/html');
     const ogTitle = doc.querySelector('meta[property="og:title"]')?.getAttribute('content') || '';
     const ogImage = doc.querySelector('meta[property="og:image"]')?.getAttribute('content') || '';
     const ogDesc = doc.querySelector('meta[property="og:description"]')?.getAttribute('content') || '';
 
-    if (!ogTitle || /brickset home|sets \| brickset/i.test(ogTitle)) {
-      // Si recherche par code-barres renvoie une liste de sets, extraire le premier lien /sets/XXXXX-1
-      const firstLink = doc.querySelector('a[href*="/sets/"]');
-      const mHref = firstLink?.getAttribute('href')?.match(/\/sets\/(\d{4,6})-\d+/);
-      if (isBarcode && mHref) return await fetchFromBrickset(mHref.at(1), false);
-      return null;
+    if (!ogTitle || /brickset home|sets \| brickset/i.test(ogTitle)) return null;
+
+    const meta = {};
+    for (const dt of Array.from(doc.querySelectorAll('dt'))) {
+      const k = dt.textContent.trim().toLowerCase();
+      const v = dt.nextElementSibling?.textContent?.trim() || '';
+      if (k && v) meta[k] = v;
     }
 
     const numMatch = ogTitle.match(/^(\d{4,6})(?:-\d+)?\s*:\s*(.+)$/);
-    const setNum = numMatch ? numMatch.at(1) : (isBarcode ? '' : baseNum);
-    const rawName = numMatch ? numMatch.at(2) : ogTitle;
+    const setNum = (meta['set number'] || '').replace(/-\d+$/, '') || (numMatch ? numMatch.at(1) : fallbackNum);
+    const rawName = meta['name'] || (numMatch ? numMatch.at(2) : ogTitle);
     const cleanTitle = rawName.replace(/\s*\|\s*Brickset.*$/i, '').trim();
 
-    let theme = '';
-    for (const dt of Array.from(doc.querySelectorAll('dt'))) {
-      if (dt.textContent.trim().toLowerCase() === 'theme') {
-        theme = dt.nextElementSibling?.textContent?.trim() || '';
-        break;
-      }
-    }
-    if (!theme) {
-      const tLink = doc.querySelector('a[href^="/sets/theme-"]');
-      if (tLink) theme = tLink.textContent.trim();
-    }
+    const theme = meta['theme'] || doc.querySelector('a[href^="/sets/theme-"]')?.textContent?.trim() || '';
+    const subtheme = meta['subtheme'] || '';
+    const year = (meta['year released'] || ogDesc.match(/\b(19\d{2}|20\d{2})\b/)?.at(0) || '').slice(0, 4);
+    const piecesRaw = (meta['pieces'] || ogDesc.match(/(\d+)\s*pieces/i)?.at(1) || '').replace(/[^0-9]/g, '');
+    const ean = (meta['ean'] || html.match(/\b(570201\d{7}|673419\d{6})\b/)?.at(0) || fallbackBarcode || '');
 
-    const yearMatch = ogDesc.match(/\b(19\d{2}|20\d{2})\b/);
-    const piecesMatch = ogDesc.match(/(\d+)\s*pieces/i);
-    const eanMatch = html.match(/\b(570201\d{7}|673419\d{6})\b/);
-    const fullCode = setNum ? (setNum + '-1') : setFull;
+    const imgHost = ['images', 'brickset', 'com'].join('.');
+    const fullCode = setNum ? (setNum + '-1') : '';
+    const notesParts = [];
+    if (piecesRaw) notesParts.push(piecesRaw + ' pièces');
+    if (subtheme) notesParts.push('Sous-thème : ' + subtheme);
 
     return {
       source: 'Brickset',
-      titre: cleanTitle,
+      titre: cleanTitle || ('Set LEGO ' + setNum),
       serie: theme,
       numero: setNum,
-      auteur_marque: theme || 'LEGO',
+      auteur_marque: subtheme ? (theme + ' - ' + subtheme) : (theme || 'LEGO'),
       editeur: 'LEGO',
-      annee: yearMatch ? yearMatch.at(0) : '',
-      code_barre: isBarcode ? query : (eanMatch ? eanMatch.at(0) : ''),
-      photo_url: ogImage || (setNum ? ('https://' + imgHost + '/sets/images/' + fullCode + '.jpg') : ''),
-      notes: piecesMatch ? (piecesMatch.at(1) + ' pièces') : ''
-    };
-  }
-
-  async function fetchFromRebrickable(setNum) {
-    if (!setNum) return null;
-    const host = ['rebrickable', 'com'].join('.');
-    const setFull = setNum.includes('-') ? setNum : (setNum + '-1');
-    const html = await fetchViaSupabaseProxy('https://' + host + '/sets/' + encodeURIComponent(setFull) + '/');
-    if (!html) return null;
-    const doc = new DOMParser().parseFromString(html, 'text/html');
-    const ogTitle = doc.querySelector('meta[property="og:title"]')?.getAttribute('content') || '';
-    const ogImage = doc.querySelector('meta[property="og:image"]')?.getAttribute('content') || '';
-    const ogDesc = doc.querySelector('meta[property="og:description"]')?.getAttribute('content') || '';
-    if (!ogTitle || /not found|rebrickable/i.test(ogTitle) && ogTitle.length < 15) return null;
-
-    const cleanTitle = ogTitle.replace(/^LEGO\s+Set\s+[\d-]+\s*[-:]?\s*/i, '').replace(/\s*\|\s*Rebrickable.*$/i, '').trim();
-    const yearMatch = ogDesc.match(/\b(19\d{2}|20\d{2})\b/);
-    const piecesMatch = ogDesc.match(/(\d+)\s*parts/i);
-    return {
-      source: 'Rebrickable',
-      titre: cleanTitle,
-      serie: '',
-      numero: setNum.replace(/-\d+$/, ''),
-      auteur_marque: 'LEGO',
-      editeur: 'LEGO',
-      annee: yearMatch ? yearMatch.at(0) : '',
-      code_barre: '',
-      photo_url: ogImage || '',
-      notes: piecesMatch ? (piecesMatch.at(1) + ' pièces') : ''
+      annee: year,
+      code_barre: ean,
+      photo_url: ogImage || (fullCode ? ('https://' + imgHost + '/sets/images/' + fullCode + '.jpg') : ''),
+      notes: notesParts.join(' • ')
     };
   }
 
   async function searchBrickset(query) {
     const clean = String(query || '').trim();
     if (!clean) return [];
-    ScannerModule.setStatus('Recherche Brickset + Rebrickable pour "' + clean + '"...', 'searching');
+    ScannerModule.setStatus('Recherche Brickset pour "' + clean + '"...', 'searching');
 
+    const host = ['brickset', 'com'].join('.');
     const isBarcode = /^\d{12,13}$/.test(clean);
-    const bs = await fetchFromBrickset(clean, isBarcode);
-    const setNum = bs?.numero || (!isBarcode ? clean.replace(/-\d+$/, '') : '');
+    const isSetNum = /^\d{4,6}(?:-\d+)?$/.test(clean);
 
-    const [rb, fr] = await Promise.all([
-      setNum ? fetchFromRebrickable(setNum) : Promise.resolve(null),
-      setNum ? fetchLegoFrTitle(setNum) : Promise.resolve(null)
-    ]);
+    if (isSetNum) {
+      const setFull = clean.includes('-') ? clean : (clean + '-1');
+      const html = await fetchViaSupabaseProxy('https://' + host + '/sets/' + encodeURIComponent(setFull));
+      if (html) {
+        const item = parseBricksetPage(html, clean.replace(/-\d+$/, ''), '');
+        if (item) return [item];
+      }
+      return [];
+    }
 
-    const base = bs || rb;
-    if (!base && !fr) return [];
+    const searchHtml = await fetchViaSupabaseProxy('https://' + host + '/sets?query=' + encodeURIComponent(clean));
+    if (!searchHtml) return [];
 
-    const merged = {
-      source: [fr ? 'LEGO FR' : '', bs ? 'Brickset' : '', rb ? 'Rebrickable' : ''].filter(Boolean).join(' + '),
-      titre: fr?.titre || base?.titre || ('Set LEGO ' + setNum),
-      serie: base?.serie || '',
-      numero: setNum,
-      auteur_marque: base?.serie || 'LEGO',
-      editeur: 'LEGO',
-      annee: base?.annee || '',
-      code_barre: isBarcode ? clean : (base?.code_barre || ''),
-      photo_url: base?.photo_url || fr?.photo_url || '',
-      notes: base?.notes || ''
-    };
-    return [merged];
+    const direct = parseBricksetPage(searchHtml, '', isBarcode ? clean : '');
+    if (direct) return [direct];
+
+    // Extraction des sets correspondants si la page renvoie une liste de résultats
+    const doc = new DOMParser().parseFromString(searchHtml, 'text/html');
+    const links = Array.from(doc.querySelectorAll('a[href*="/sets/"]'));
+    const setNums = [];
+    for (const a of links) {
+      const m = a.getAttribute('href')?.match(/\/sets\/(\d{4,6})-\d+/);
+      if (m && !setNums.includes(m.at(1))) setNums.push(m.at(1));
+      if (setNums.length >= 5) break;
+    }
+    if (!setNums.length) return [];
+
+    const pages = await Promise.all(
+      setNums.map(n => fetchViaSupabaseProxy('https://' + host + '/sets/' + n + '-1'))
+    );
+    return pages
+      .map((h, i) => h ? parseBricksetPage(h, setNums.at(i), isBarcode ? clean : '') : null)
+      .filter(Boolean);
   }
 
   async function extractSetNumberFromPhoto(file, onFound) {
