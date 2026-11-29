@@ -46,19 +46,35 @@
   $('btn-logout').addEventListener('click', () => sb.auth.signOut());
 
   async function loadData() {
-    const [pRes, iRes] = await Promise.all([
+    let [pRes, iRes] = await Promise.all([
       sb.from("personnes").select("*").order("nom"),
       sb.from("items").select("*").order("created_at", { ascending: false })
     ]);
     allPersonnes = pRes.data || [];
     allItems = iRes.data || [];
-    const personnes = [...new Set(["Moi", ...allPersonnes.map(p => p.nom), ...allItems.map(i => i.personne)].filter(Boolean))];
-    const selP = $('active-personne'), prevP = selP.value;
+
+    if (allPersonnes.length === 0 && allItems.length === 0) {
+      const { data: inserted } = await sb.from("personnes").insert([{ user_id: currentUser.id, nom: "Moi" }]).select();
+      if (inserted) allPersonnes = inserted;
+    }
+
+    const personnes = [...new Set([...allPersonnes.map(p => p.nom), ...allItems.map(i => i.personne)].filter(Boolean))];
+    const selP = $('active-personne'), prevP = localStorage.getItem("selected_personne") || selP.value;
     selP.innerHTML = '<option value="all">👤 Toutes personnes</option>' + personnes.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
-    if ([...selP.options].some(o => o.value === prevP)) selP.value = prevP; selP.onchange = () => { localStorage.setItem("selected_personne", selP.value); updateColFilter(); renderItems(); };
+    if ([...selP.options].some(o => o.value === prevP)) selP.value = prevP;
+    selP.onchange = () => { localStorage.setItem("selected_personne", selP.value); updateColFilter(); renderItems(); };
+
+    const itemPers = $('item-personne');
+    if (itemPers && itemPers.tagName === 'SELECT') {
+      const cur = itemPers.value;
+      itemPers.innerHTML = personnes.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+      if (personnes.includes(cur)) itemPers.value = cur;
+    }
+
     updateColFilter();
     renderItems();
   }
+
 
   function updateColFilter() {}
 
@@ -276,10 +292,10 @@ if (formAddP) {
 function renderPersonnesList(editingNom = null, confirmingDeleteNom = null) {
   const box = document.getElementById("personnes-list");
   if (!box) return;
-  const noms = [...new Set(["Moi", ...allPersonnes.map(p => p.nom), ...allItems.map(i => i.personne)].filter(Boolean))];
+  const noms = [...new Set([...allPersonnes.map(p => p.nom), ...allItems.map(i => i.personne)].filter(Boolean))];
 
   box.innerHTML = noms.map(nom => {
-    const count = allItems.filter(i => (i.personne || "Moi") === nom).length;
+    const count = allItems.filter(i => i.personne === nom).length;
     const dbRec = allPersonnes.find(p => p.nom === nom);
     const dbId = dbRec ? dbRec.id : "";
 
@@ -308,7 +324,7 @@ function renderPersonnesList(editingNom = null, confirmingDeleteNom = null) {
         <div><strong>${esc(nom)}</strong> <small style="color:#8e8e93;">(${count} objet${count > 1 ? "s" : ""})</small></div>
         <div style="display:flex;gap:6px;">
           <button type="button" class="btn-secondary btn-edit-p" data-nom="${esc(nom)}" style="padding:4px 10px;border:none;border-radius:6px;cursor:pointer;">Renommer</button>
-          ${nom !== "Moi" ? `<button type="button" class="btn-danger btn-del-p" data-nom="${esc(nom)}" style="padding:4px 10px;border:none;border-radius:6px;cursor:pointer;">Suppr.</button>` : ""}
+          ${noms.length > 1 ? `<button type="button" class="btn-danger btn-del-p" data-nom="${esc(nom)}" style="padding:4px 10px;border:none;border-radius:6px;cursor:pointer;">Suppr.</button>` : ""}
         </div>
       </div>`;
   }).join("");
@@ -345,14 +361,16 @@ function renderPersonnesList(editingNom = null, confirmingDeleteNom = null) {
     btn.addEventListener("click", async () => {
       const nom = btn.dataset.nom;
       const dbId = btn.dataset.id;
+      const fallback = noms.find(n => n !== nom) || "";
       if (dbId) await sb.from("personnes").delete().eq("id", dbId);
-      await sb.from("items").update({ personne: "Moi" }).eq("personne", nom);
+      if (fallback) await sb.from("items").update({ personne: fallback }).eq("personne", nom);
       if (localStorage.getItem("selected_personne") === nom) localStorage.setItem("selected_personne", "all");
       await loadData();
       renderPersonnesList();
     });
   });
 }
+
 
 initAuth();
 
