@@ -138,7 +138,7 @@ window.ScannerModule = (() => {
         if (!isValidBarcode(clean, mode)) return false;
         if (clean === lastBar) barCount++;
         else { lastBar = clean; barCount = 1; setStatus('Vérification code-barres : ' + clean + '...', 'searching'); }
-        if (barCount >= 2) { await handleMatch(clean, 'code-barres'); return true; }
+        if (barCount >= 1) { await handleMatch(clean, 'code-barres'); return true; }
         return false;
       };
 
@@ -159,9 +159,9 @@ window.ScannerModule = (() => {
             } catch (e) {}
           }
           if (window.Html5Qrcode) {
-            const blob = await new Promise(r => barCanvas.toBlob(r, 'image/jpeg', 0.92));
+            const blob = await new Promise(r => barCanvas.toBlob(r, 'image/png'));
             if (blob && isRunning) {
-              const file = new File([blob], 'b.jpg', { type: 'image/jpeg' });
+              const file = new File([blob], 'b.png', { type: 'image/png' });
               const qr = new Html5Qrcode('reader-hidden', { useBarCodeDetectorIfSupported: false, formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13] });
               try {
                 const txt = await qr.scanFile(file, false);

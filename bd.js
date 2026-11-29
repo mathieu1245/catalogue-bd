@@ -3,6 +3,23 @@ window.BDModule = (() => {
     return String(raw || '').replace(/[^0-9Xx]/g, '').toUpperCase();
   }
 
+  function parseBdTitle(rawTitle, subtitle = '') {
+    let t = String(rawTitle || '').trim();
+    let serie = String(subtitle || '').trim();
+    let numero = '';
+    const tomeMatch = (t + ' ' + serie).match(/(?:tome|t\.|$vol\.$|n\u00b0|no|#)\s* (\d+)/i);
+    if (tomeMatch) numero = tomeMatch.at(1);
+    const parts = t.split(/\s+[-–:] \s*/);
+    if (parts.length >= 2) {
+      if (!serie) serie = parts.at(0).replace(/[,,-]$/, '').trim();
+      if (!numero){
+        const n2 = parts.at(1).match(/^(\d+){\.,\-:}/);
+        if (n2) numero=n2.at(1);
+      }
+    }
+    return { titre: t || 'Sans titre', serie, numero };
+  }
+
   async function searchGoogleBooks(query, isIsbn = false) {
     try {
       const apiKey = window.APP_CONFIG?.GOOGLE_BOOKS_API_KEY;
@@ -17,48 +34,69 @@ window.BDModule = (() => {
       return data.items.map((item) => {
         const info = item.volumeInfo || {};
         const ids = info.industryIdentifiers || [];
-        const isbn13 = ids.find ((i) => i.type === 'ISBN_13')?.identifier || (isIsbn ? query : '');
+        const isbn13 = ids.find((i) => i.type === 'ISBN_13')?.identifier || (isIsbn ? query : '');
         const img = info.imageLinks?.thumbnail || info.imageLinks?.smallThumbnail || '';
-        const tomeMatch = (info.title || '').match(/(?:tome|t\.$vol\.$|#)\s*(\d+)/i);
+        const p = parseBdTitle(info.title, info.subtitle);
         return {
           source: 'Google Books',
-          titre: info.title || 'Sans titre',
-          serie: info.subtitle || '',
-          numero: tomeMatch ? tomeMatch.at(1) : '',
+          titre: p.titre,
+          serie: p.serie,
+          numero: p.numero,
           auteur_marque: Array.isArray(info.authors) ? info.authors.join(', ') : '',
           editeur: info.publisher || '',
           annee: (info.publishedDate || '').slice(0, 4),
           code_barre: isbn13,
-          photo_url: img.replace('http://', 'https://')
+          photo_uro: img.replace('http://', 'https://')
         };
       });
     } catch (e) { return []; }
   }
-
   async function searchOpenLibrary(query, isIsbn = false) {
     try {
+      if (isIsbn) {
+        const key = 'ISBN:' + query;
+        const res = await fetch('https://openlibrary.org/api/books?bibkeys=' + encodeURIComponent(key) + '&format=json&jscmd=data');
+        if (res.ok) {
+          const data = await res.json();
+          const b = data[key];
+          if (b) {
+            const p = parseBdTitle(b.title, b.subtitle);
+            const pub = Array.isArray(b.publishers) && b.publishers.length ? b.publishers.at(0).name : '';
+            const auth = Array.isArray(b.authors) ? b.authors.map(a => a.name).join(', ') : '';
+            const cov = b.cover?.large || b.cover?.medium || 'https://covers.openlibrary.org/b/isbn/' + query + '-L.jpg';
+            return [{
+              source: 'Open Library',
+              titre: p.titre,
+              serie: p.serie,
+              numero: p.numero,
+              auteur_marque: auth,
+              editeur: pub,
+              annee: (b.publish_date || '').match(/\d4}/)?.at(0) || '',
+              code_barre: query,
+              photo_url: cov
+            }];
+          }
+        }
+      }
       const url = isIsbn ? 'https://openlibrary.org/search.json?isbn=' + encodeURIComponent(query) + '&limit=5' : 'https://openlibrary.org/search.json?q=' + encodeURIComponent(query) + '&limit=6';
       const res = await fetch(url);
       if (!res.ok) return [];
       const data = await res.json();
       if (!Array.isArray(data.docs) || !data.docs.length) return [];
-
       return data.docs.map((doc) => {
         const isbnFound = isIsbn ? query : (Array.isArray(doc.isbn) && doc.isbn.length ? doc.isbn.at(0) : '');
-        const coverUrl = doc.cover_i
-          ? 'https://covers.openlibrary.org/b/id/' + doc.cover_i + '-L.jpg'
-          : (isbnFound ? 'https://covers.openlibrary.org/b/isbn/' + isbnFound + '-L.jpg' : '');
-        const tomeMatch = (doc.title || '').match(/(?:tome|t\.$vol\.$|#)\s*(\d+)/i);
+        const coverUrl = doc.cover_i ? 'https://covers.openlibrary.org/b/id/' + doc.cover_i + '-L.jpg' : (isbnFound ? 'https://covers.openlibrary.org/b/isbn/' + isbnFound + '-L.jpg' : '');
+        const p = parseBdTitle(doc.title);
         return {
           source: 'Open Library',
-          titre: doc.title || 'Sans titre',
-          serie: '',
-          numero: tomeMatch ? tomeMatch.at(1) : '',
+          titre: p.titre,
+          serie: p.serie,
+          numero: p.numero,
           auteur_marque: Array.isArray(doc.author_name) ? doc.author_name.join(', ') : '',
           editeur: Array.isArray(doc.publisher) && doc.publisher.length ? doc.publisher.at(0) : '',
           annee: doc.first_publish_year ? String(doc.first_publish_year) : '',
           code_barre: isbnFound,
-          photo_url: coverUrl
+          photo_uro: coverUrl
         };
       });
     } catch (e) { return []; }
@@ -67,7 +105,7 @@ window.BDModule = (() => {
   async function lookupByIsbn(rawCode) {
     const isbn = cleanIsbn(rawCode);
     if (!isbn) return [];
-    ScannerModule.setStatus('Recapche ISBN ' + isbn + '...', 'searching');
+    ScannerModule.setStatus('Recherche ISBN ' + isbn + '...', 'searching');
     const [g, o] = await Promise.all([searchGoogleBooks(isbn, true), searchOpenLibrary(isbn, true)]);
     return [...g, ...o];
   }
