@@ -130,16 +130,18 @@ window.ScannerModule = (() => {
       const barCtx = barCanvas.getContext('2d', { willReadFrequently: true });
       let nativeDetector = null;
       if ('BarcodeDetector' in window) {
-        try { nativeDetector = new BarcodeDetector({ formats: ['ean_13'] }); } catch (e) {}
+        try { nativeDetector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'code_128'] }); } catch (e) {}
+      }
+      let zxingDirect = null;
+      if (window.__Html5QrcodeLibrary__ && window.__Html5QrcodeLibrary__.BrowserMultiFormatReader) {
+        try { zxingDirect = new window.__Html5QrcodeLibrary__.BrowserMultiFormatReader(); } catch (e) {}
       }
 
       const checkBarCandidate = async (raw) => {
         const clean = String(raw || '').trim();
         if (!isValidBarcode(clean, mode)) return false;
-        if (clean === lastBar) barCount++;
-        else { lastBar = clean; barCount = 1; setStatus('Vérification code-barres : ' + clean + '...', 'searching'); }
-        if (barCount >= 1) { await handleMatch(clean, 'code-barres'); return true; }
-        return false;
+        await handleMatch(clean, 'code-barres');
+        return true;
       };
 
       scanTimer = setInterval(async () => {
@@ -147,10 +149,8 @@ window.ScannerModule = (() => {
         barcodeBusy = true;
         try {
           const vw = video.videoWidth, vh = video.videoHeight;
-          const sx = Math.floor(vw * 0.03), sy = Math.floor(vh * 0.38);
-          const sw = Math.floor(vw * 0.94), sh = Math.floor(vh * 0.56);
-          barCanvas.width = sw; barCanvas.height = sh;
-          barCtx.drawImage(video, sx, sy, sw, sh, 0, 0, sw, sh);
+          barCanvas.width = vw; barCanvas.height = vh;
+          barCtx.drawImage(video, 0, 0, vw, vh);
 
           if (nativeDetector) {
             try {
@@ -158,20 +158,14 @@ window.ScannerModule = (() => {
               if (res && res.length && await checkBarCandidate(res.at(0).rawValue)) return;
             } catch (e) {}
           }
-          if (window.Html5Qrcode) {
-            const blob = await new Promise(r => barCanvas.toBlob(r, 'image/png'));
-            if (blob && isRunning) {
-              const file = new File([blob], 'b.png', { type: 'image/png' });
-              const qr = new Html5Qrcode('reader-hidden', { useBarCodeDetectorIfSupported: false, formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13] });
-              try {
-                const txt = await qr.scanFile(file, false);
-                qr.clear();
-                if (txt) await checkBarCandidate(txt);
-              } catch (e) { try { qr.clear(); } catch (_) {} }
-            }
+          if (zxingDirect && typeof zxingDirect.decode === 'function') {
+            try {
+              const res = zxingDirect.decode(barCanvas);
+              if (res && res.text && await checkBarCandidate(res.text)) return;
+            } catch (e) {}
           }
         } finally { barcodeBusy = false; }
-      }, 300);
+      }, 250);
 
       const ocrCanvas = document.createElement('canvas');
       const ocrCtx = ocrCanvas.getContext('2d', { willReadFrequently: true });
