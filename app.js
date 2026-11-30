@@ -114,6 +114,8 @@
       lego: '🔍 Rechercher LEGO : nom du set, thème, n° set, pièces...',
       santon: '🔍 Rechercher Santon : nom (Augustin...), collection, réf (7131)...',
       vehicule: '🔍 Rechercher Véhicule : modèle, marque, échelle, fabricant...'
+      paris-dakar: '🔍 Rechercher Paris-Dakar : véhicule, pilote, sous-catégorie, marque, année...'
+
     };
     if ($('search-input')) $('search-input').placeholder = placeholders[cat] || placeholders.all;
 
