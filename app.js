@@ -92,10 +92,16 @@
     if (selC && selC.options) {
       const prevC = selC.value || 'all';
       const usedCats = [...new Set(myItems.map(i => i.categorie).filter(Boolean))];
-      const catOpts = usedCats.length ? usedCats : Object.keys(CATS);
-      selC.innerHTML = '<option value="all">🏷️ Toutes ses catégories (' + myItems.length + ')</option>' +
-        catOpts.map(c => `<option value="${esc(c)}">${CATS[c]?.icon || ''} ${CATS[c]?.label || esc(c)}</option>`).join('');
-      selC.value = catOpts.includes(prevC) ? prevC : 'all';
+      if (!usedCats.length) {
+        selC.innerHTML = '<option value="all">🏷️ Catégorie</option>';
+        selC.value = 'all';
+        selC.disabled = true;
+      } else {
+        selC.disabled = false;
+        selC.innerHTML = '<option value="all">🏷️ Toutes ses catégories (' + myItems.length + ')</option>' +
+          usedCats.map(c => `<option value="${esc(c)}">${CATS[c]?.icon || ''} ${CATS[c]?.label || esc(c)}</option>`).join('');
+        selC.value = usedCats.includes(prevC) ? prevC : 'all';
+      }
     }
 
     const cat = selC ? selC.value : 'all';
