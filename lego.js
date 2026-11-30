@@ -11,6 +11,20 @@ window.LegoModule = (() => {
     } catch (e) { return null; }
   }
 
+  async function translateToFrench(enTitle) {
+    if (!enTitle) return '';
+    try {
+      const h = ['api', 'mymemory', 'translated', 'net'].join('.');
+      const res = await fetch('https://' + h + '/get?q=' + encodeURIComponent(enTitle) + '&langpair=en|fr');
+      if (res.ok) {
+        const j = await res.json();
+        const tr = j?.responseData?.translatedText || '';
+        if (tr && !/MYMEMORY WARNING/i.test(tr)) return tr;
+      }
+    } catch (e) {}
+    return enTitle;
+  }
+
   function parseBricksetPage(html, fallbackNum, fallbackBarcode) {
     const doc = new DOMParser().parseFromString(html, 'text/html');
     const ogTitle = doc.querySelector('meta[property="og:title"]')?.getAttribute('content') || '';
@@ -30,6 +44,7 @@ window.LegoModule = (() => {
     const setNum = (meta['set number'] || '').replace(/-\d+$/, '') || (numMatch ? numMatch.at(1) : fallbackNum);
     const rawName = meta['name'] || (numMatch ? numMatch.at(2) : ogTitle);
     const cleanTitle = rawName.replace(/\s*\|\s*Brickset.*$/i, '').trim();
+    if (!setNum || !cleanTitle) return null;
 
     const theme = meta['theme'] || doc.querySelector('a[href^="/sets/theme-"]')?.textContent?.trim() || '';
     const subtheme = meta['subtheme'] || '';
@@ -38,51 +53,66 @@ window.LegoModule = (() => {
     const ean = (meta['ean'] || html.match(/\b(570201\d{7}|673419\d{6})\b/)?.at(0) || fallbackBarcode || '');
 
     const imgHost = ['images', 'brickset', 'com'].join('.');
-    const fullCode = setNum ? (setNum + '-1') : '';
     const notesParts = [];
     if (piecesRaw) notesParts.push(piecesRaw + ' pièces');
     if (subtheme) notesParts.push('Sous-thème : ' + subtheme);
 
     return {
       source: 'Brickset',
-      titre: cleanTitle || ('Set LEGO ' + setNum),
+      titre: cleanTitle,
       serie: theme,
       numero: setNum,
       auteur_marque: subtheme ? (theme + ' - ' + subtheme) : (theme || 'LEGO'),
       editeur: 'LEGO',
       annee: year,
       code_barre: ean,
-      photo_url: ogImage || (fullCode ? ('https://' + imgHost + '/sets/images/' + fullCode + '.jpg') : ''),
+      photo_url: ogImage || ('https://' + imgHost + '/sets/images/' + setNum + '-1.jpg'),
       notes: notesParts.join(' • ')
     };
+  }
+
+  async function resolveSetNumberFromBarcode(ean) {
+    const host = ['brickset', 'com'].join('.');
+    const h1 = await fetchViaSupabaseProxy('https://' + host + '/sets?query=' + encodeURIComponent(ean));
+    if (h1) {
+      const m1 = h1.match(/\/sets\/(\d{4,6})-\d+/);
+      if (m1) return m1.at(1);
+    }
+    const beHost = ['www', 'brickeconomy', 'com'].join('.');
+    const h2 = await fetchViaSupabaseProxy('https://' + beHost + '/search?query=' + encodeURIComponent(ean));
+    if (h2) {
+      const m2 = h2.match(/\/set\/(\d{4,6})-\d+/);
+      if (m2) return m2.at(1);
+    }
+    return null;
   }
 
   async function searchBrickset(query) {
     const clean = String(query || '').trim();
     if (!clean) return [];
-    ScannerModule.setStatus('Recherche Brickset pour "' + clean + '"...', 'searching');
+    ScannerModule.setStatus('Recherche LEGO pour "' + clean + '"...', 'searching');
 
     const host = ['brickset', 'com'].join('.');
     const isBarcode = /^\d{12,13}$/.test(clean);
     const isSetNum = /^\d{4,6}(?:-\d+)?$/.test(clean);
 
-    if (isSetNum) {
-      const setFull = clean.includes('-') ? clean : (clean + '-1');
-      const html = await fetchViaSupabaseProxy('https://' + host + '/sets/' + encodeURIComponent(setFull));
-      if (html) {
-        const item = parseBricksetPage(html, clean.replace(/-\d+$/, ''), '');
-        if (item) return [item];
-      }
-      return [];
+    let targetSetNum = isSetNum ? clean.replace(/-\d+$/, '') : null;
+    if (isBarcode) {
+      targetSetNum = await resolveSetNumberFromBarcode(clean);
+      if (!targetSetNum) return [];
+    }
+
+    if (targetSetNum) {
+      const html = await fetchViaSupabaseProxy('https://' + host + '/sets/' + encodeURIComponent(targetSetNum + '-1'));
+      if (!html) return [];
+      const item = parseBricksetPage(html, targetSetNum, isBarcode ? clean : '');
+      if (!item) return [];
+      item.titre = await translateToFrench(item.titre);
+      return [item];
     }
 
     const searchHtml = await fetchViaSupabaseProxy('https://' + host + '/sets?query=' + encodeURIComponent(clean));
     if (!searchHtml) return [];
-
-    const direct = parseBricksetPage(searchHtml, '', isBarcode ? clean : '');
-    if (direct) return [direct];
-
-    // Extraction des sets correspondants si la page renvoie une liste de résultats
     const doc = new DOMParser().parseFromString(searchHtml, 'text/html');
     const links = Array.from(doc.querySelectorAll('a[href*="/sets/"]'));
     const setNums = [];
@@ -93,12 +123,10 @@ window.LegoModule = (() => {
     }
     if (!setNums.length) return [];
 
-    const pages = await Promise.all(
-      setNums.map(n => fetchViaSupabaseProxy('https://' + host + '/sets/' + n + '-1'))
-    );
-    return pages
-      .map((h, i) => h ? parseBricksetPage(h, setNums.at(i), isBarcode ? clean : '') : null)
-      .filter(Boolean);
+    const pages = await Promise.all(setNums.map(n => fetchViaSupabaseProxy('https://' + host + '/sets/' + n + '-1')));
+    const items = pages.map((h, i) => h ? parseBricksetPage(h, setNums.at(i), '') : null).filter(Boolean);
+    for (const it of items) { it.titre = await translateToFrench(it.titre); }
+    return items;
   }
 
   async function extractSetNumberFromPhoto(file, onFound) {
