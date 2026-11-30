@@ -135,7 +135,7 @@
     $('label-auteur').textContent = m.author;
     $('label-editeur').textContent = m.editor;
     $('label-ref').textContent = m.ref;
-    const isScan = (cat === 'bd' || cat === 'lego');
+    const isScan = (cat === 'bd' || cat === 'lego' || cat === 'santon');
     if (!isScan) ScannerModule.stopCamera();
     $('scanner-box').style.display = isScan ? 'block' : 'none';
     $('web-link-box').style.display = isScan ? 'none' : 'block';
@@ -185,7 +185,9 @@ let res = [];
 if (cat === 'bd') {
 const clean = BDModule.cleanIsbn(q);
 res = (clean.length === 10 || clean.length === 13) ? await BDModule.lookupByIsbn(clean) : await BDModule.lookupByTitle(q);
-} else if (cat === 'lego') {
+} else if (cat === 'santon') {
+    res = await WebScraperModule.searchEscoffier(q);
+  } else if (cat === 'lego') {
 res = await LegoModule.searchBrickset(q);
 }
 if (!res.length) { ScannerModule.setStatus('Aucun résultat trouvé.', 'error'); return; }

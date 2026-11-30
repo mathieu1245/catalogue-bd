@@ -78,11 +78,14 @@ window.ScannerModule = (() => {
         const cleanIssn = issnTag.at(1).replace(/[OQ]/g, '0').replace(/[IL|]/g, '1').replace(/[^0-9X]/g, '');
         if (cleanIssn.length === 8 && isValidIssn8(cleanIssn)) return cleanIssn.slice(0, 4) + '-' + cleanIssn.slice(4);
       }
-    } else if (mode === 'lego') {
+    } else if (mode === 'lego' || mode === 'santon') {
       const m5 = raw.match(/\b\d{5}\b/);
       if (m5) return m5.at(0);
       const mSet = raw.match(/\b\d{4,6}\b/);
       if (mSet) return mSet.at(0);
+    } else if (mode === 'santon') {
+      const m4 = raw.match(/\b\d{4}\b/);
+      if (m4) return m4.at(0);
     }
     return null;
   }
@@ -103,7 +106,7 @@ window.ScannerModule = (() => {
     const container = document.getElementById('reader-container');
     const btnStop = document.getElementById('btn-stop-scan');
     const mode = document.getElementById('item-categorie')?.value || 'bd';
-    const labelOcr = mode === 'lego' ? '1. N. Set LEGO (4-6 chiffres)' : '1. N. ISBN / ISSN';
+    const labelOcr = mode === 'lego' ? '1. N. Set LEGO (4-6 chiffres)' : (mode === 'santon' ? '1. Réf. Santon Escoffier (4 chiffres)' : '1. N. ISBN / ISSN');
     container.innerHTML = '<div style="position:relative;width:100%;max-width:440px;margin:10px auto 0;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4/3;">' +
       '<video id="dual-scan-video" autoplay muted playsinline style="width:100%;height:100%;object-fit:cover;display:block;"></video>' +
       '<div style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;padding:12px;pointer-events:none;">' +
@@ -154,7 +157,7 @@ window.ScannerModule = (() => {
         const w = await getOcrWorker();
         if (w && video.readyState >= 2 && video.videoWidth) {
           try {
-            if (mode === 'lego') {
+            if (mode === 'lego' || mode === 'santon') {
               await w.setParameters({ tessedit_char_whitelist: '0123456789 ', tessedit_pageseg_mode: '6' });
             } else {
               await w.setParameters({ tessedit_char_whitelist: '0123456789ISBNisbnXx- ', tessedit_pageseg_mode: '6' });

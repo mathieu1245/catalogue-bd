@@ -34,52 +34,140 @@ window.WebScraperModule = (() => {
     return null;
   }
 
-  async function scrapeProductUrl(url, category = 'santon') {
-    const cleanUrl = String(url || '').trim();
-    if (!/^https?:\/\//i.test(cleanUrl)) throw new Error('URL invalide (doit commencer par https://)');
+  function parseEscoffierTitle(raw) {
+    const clean = String(raw || '').split('|').at(0).trim();
+    const mSize = clean.match(/[-–]\s*(2\s*cm|5\s*cm|7\s*cm(?:\s*brut)?|9\s*cm|les\s*na[ïi]fs)/i);
+    if (mSize) {
+      const col = 'Collection ' + mSize.at(1).replace(/cm/i, 'cm').trim();
+      const nom = clean.slice(0, mSize.index).trim();
+      return { titre: nom || clean, serie: col };
+    }
+    return { titre: clean, serie: '' };
+  }
 
-    ScannerModule.setStatus('Extraction des données depuis le lien...', 'searching');
-    const html = await fetchHtmlViaSupabaseProxy(cleanUrl);
-    if (!html) throw new Error('Impossible de récupérer la page via le proxy Supabase.');
+  async function searchEscoffier(query) {
+    const q = String(query || '').trim();
+    if (!q) return [];
+    const host = ['www', 'escoffier', 'fr'].join('.');
+    if (/^https?:\/\//i.test(q)) {
+      const item = await scrapeProductUrl(q, 'santon');
+      return item ? [item] : [];
+    }
+
+    ScannerModule.setStatus('Recherche Santons Escoffier "' + q + '"...', 'searching');
+    const searchUrl = 'https://' + host + '/catalogsearch/result/?q=' + encodeURIComponent(q);
+    const html = await fetchHtmlViaSupabaseProxy(searchUrl);
+    if (!html) return [];
 
     const doc = new DOMParser().parseFromString(html, 'text/html');
-    const jsonLd = extractFromJsonLd(doc) || {};
+    // Si Magento redirige directement vers la fiche produit
+    const ogType = doc.querySelector('meta[property="og:type"]')?.getAttribute('content') || '';
+    if (ogType === 'product' || doc.querySelector('.product-info-main')) {
+      const one = parseProductDocument(doc, searchUrl, 'santon', q);
+      return one ? [one] : [];
+    }
 
+    // Sinon extraire les cartes produits de la page de résultats
+    const cards = Array.from(doc.querySelectorAll('.product-item, li.item.product'));
+    const results = [];
+    for (const card of cards.slice(0, 6)) {
+      const linkEl = card.querySelector('a.product-item-link, .product-item-name a');
+      const imgEl = card.querySelector('img.product-image-photo, img');
+      const refMatch = card.textContent.match(/Ref\s*:\s*([A-Za-z0-9-]+)/i);
+      const rawName = linkEl?.textContent?.trim() || '';
+      if (!rawName) continue;
+      const parsed = parseEscoffierTitle(rawName);
+      const ref = refMatch ? refMatch.at(1).trim() : (/^\d{4}$/.test(q) ? q : '');
+      let imgUrl = imgEl?.getAttribute('src') || imgEl?.getAttribute('data-src') || '';
+      if (imgUrl && !/^https?:\/\//i.test(imgUrl)) imgUrl = 'https://' + host + imgUrl;
+      results.push({
+        source: 'Santons Escoffier',
+        titre: parsed.titre,
+        serie: parsed.serie,
+        numero: ref,
+        auteur_marque: 'Santons Escoffier',
+        editeur: 'Santons Escoffier',
+        annee: '',
+        code_barre: ref,
+        photo_url: imgUrl,
+        notes: ''
+      });
+    }
+
+    // Si on a cherché une référence précise (ex. 7131) et trouvé la fiche, charger sa description complète
+    if (results.length > 0 && /^\d{4}$/.test(q)) {
+      const exactIdx = results.findIndex(r => r.numero === q);
+      const targetIdx = exactIdx >= 0 ? exactIdx : 0;
+      const cardLink = cards.at(targetIdx)?.querySelector('a.product-item-link, .product-item-name a')?.getAttribute('href');
+      if (cardLink) {
+        try {
+          const full = await scrapeProductUrl(cardLink, 'santon');
+          if (full && full.titre) {
+            full.numero = full.numero || results.at(targetIdx).numero;
+            full.code_barre = full.code_barre || results.at(targetIdx).code_barre;
+            full.serie = full.serie || results.at(targetIdx).serie;
+            results[targetIdx] = full;
+            if (targetIdx > 0) {
+              const [picked] = results.splice(targetIdx, 1);
+              results.unshift(picked);
+            }
+          }
+        } catch (e) {}
+      }
+    }
+    return results;
+  }
+
+  function parseProductDocument(doc, cleanUrl, category, fallbackRef = '') {
+    const jsonLd = extractFromJsonLd(doc) || {};
     const getMeta = (sel) => doc.querySelector(sel)?.getAttribute('content')?.trim() || '';
     const ogTitle = getMeta('meta[property="og:title"]') || doc.querySelector('h1')?.textContent?.trim() || doc.title || '';
-    const ogImage = getMeta('meta[property="og:image"]') || doc.querySelector('img[src*="product"], img[src*="produit"], .product-image img')?.getAttribute('src') || '';
-    const ogDesc = getMeta('meta[property="og:description"]') || getMeta('meta[name="description"]') || '';
-    const siteName = getMeta('meta[property="og:site_name"]') || new URL(cleanUrl).hostname.replace(/^www\./, '').split('.').at(0);
+    const ogImage = getMeta('meta[property="og:image"]') || doc.querySelector('img.gallery-placeholder__image, img[src*="catalog/product"]')?.getAttribute('src') || '';
+    const ogDesc = getMeta('meta[property="og:description"]') || doc.querySelector('.product.attribute.description .value')?.textContent?.trim() || getMeta('meta[name="description"]') || '';
+    const skuText = doc.querySelector('.product.attribute.sku .value')?.textContent?.trim() || '';
 
     let absImg = jsonLd.photo_url || ogImage;
     if (absImg && !/^https?:\/\//i.test(absImg)) {
       try { absImg = new URL(absImg, cleanUrl).href; } catch (e) {}
     }
 
-    const rawTitle = (jsonLd.titre || ogTitle).split('|').at(0).split(' - ').at(0).trim();
-    const yearMatch = (rawTitle + ' ' + ogDesc).match(/\b(19\d{2}|20\d{2})\b/);
-    const scaleMatch = category === 'vehicule' ? (rawTitle + ' ' + ogDesc).match(/\b1\s*[:/]\s*(12|18|24|32|43|50|64|87)\b/) : null;
-    const sizeMatch = category === 'santon' ? (rawTitle + ' ' + ogDesc).match(/\b(\d{1,2})\s*cm\b/i) : null;
+    const isEscoffier = /escoffier\.fr/i.test(cleanUrl);
+    const parsed = isEscoffier ? parseEscoffierTitle(jsonLd.titre || ogTitle) : { titre: (jsonLd.titre || ogTitle).split('|').at(0).split(' - ').at(0).trim(), serie: '' };
+    const yearMatch = (parsed.titre + ' ' + ogDesc).match(/\b(19\d{2}|20\d{2})\b/);
+    const scaleMatch = category === 'vehicule' ? (parsed.titre + ' ' + ogDesc).match(/\b1\s*[:/]\s*(12|18|24|32|43|50|64|87)\b/) : null;
+    const sizeMatch = category === 'santon' ? (parsed.titre + ' ' + ogDesc).match(/\b(\d{1,2})\s*cm\b/i) : null;
 
-    let serie = '';
-    if (scaleMatch) serie = 'Échelle 1/' + scaleMatch.at(1);
-    else if (sizeMatch) serie = 'Taille ' + sizeMatch.at(1) + ' cm';
+    let serie = parsed.serie;
+    if (!serie && scaleMatch) serie = 'Échelle 1/' + scaleMatch.at(1);
+    else if (!serie && sizeMatch) serie = 'Collection ' + sizeMatch.at(1) + ' cm';
 
-    const brand = jsonLd.auteur_marque || (siteName ? (siteName.charAt(0).toUpperCase() + siteName.slice(1)) : '');
+    const ref = skuText || jsonLd.code_barre || fallbackRef;
+    const siteName = isEscoffier ? 'Santons Escoffier' : (getMeta('meta[property="og:site_name"]') || new URL(cleanUrl).hostname.replace(/^www\./, '').split('.').at(0));
+    const brand = isEscoffier ? 'Santons Escoffier' : (jsonLd.auteur_marque || (siteName.charAt(0).toUpperCase() + siteName.slice(1)));
 
     return {
-      source: 'Lien Web',
-      titre: rawTitle,
+      source: isEscoffier ? 'Santons Escoffier' : 'Lien Web',
+      titre: parsed.titre,
       serie,
-      numero: jsonLd.code_barre || '',
+      numero: ref,
       auteur_marque: brand,
       editeur: jsonLd.editeur || brand,
       annee: yearMatch ? yearMatch.at(0) : '',
-      code_barre: jsonLd.code_barre || '',
+      code_barre: ref,
       photo_url: absImg,
       notes: (jsonLd.notes || ogDesc).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 400)
     };
   }
 
-  return { scrapeProductUrl };
+  async function scrapeProductUrl(url, category = 'santon') {
+    const cleanUrl = String(url || '').trim();
+    if (!/^https?:\/\//i.test(cleanUrl)) throw new Error('URL invalide (doit commencer par https://)');
+    ScannerModule.setStatus('Extraction des données depuis le lien...', 'searching');
+    const html = await fetchHtmlViaSupabaseProxy(cleanUrl);
+    if (!html) throw new Error('Impossible de récupérer la page via le proxy Supabase.');
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    return parseProductDocument(doc, cleanUrl, category);
+  }
+
+  return { scrapeProductUrl, searchEscoffier };
 })();
