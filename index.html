@@ -101,7 +101,7 @@
         <div id="scan-status" class="scan-status"></div>
         <div id="search-results" class="search-results"></div>
         
-        <div class="form-group"><label>Titre / Nom *</label><input type="text" id="item-titre" required></div>
+        <div class="form-group"><label id="label-titre">Titre / Nom *</label><input type="text" id="item-titre" required></div>
         <div class="filters-grid">
           <div class="form-group"><label id="label-serie">Série / Thème</label><input type="text" id="item-serie"><select id="item-serie-dakar" style="display:none;"><option value="">-- Choisir une sous-catégorie --</option><option value="Camion">🚚 Camion</option><option value="Voiture">🚗 Voiture</option><option value="Objets">🏺 Objets</option><option value="Décalcomanie">🏷️ Décalcomanie</option><option value="Projet en cours">🛠️ Projet en cours</option><option value="Liste des engagés">📋 Liste des engagés</option><option value="Livres/Revue">📚 Livres/Revue</option></select></div>
           <div class="form-group"><label id="label-numero">Numéro</label><input type="text" id="item-numero"></div>
@@ -115,7 +115,7 @@
           <div class="form-group"><label id="label-ref">Code-barres / Référence</label><input type="text" id="item-code-barre"></div>
         </div>
         <div class="form-group">
-          <label>Photo manuelle (appareil photo ou URL directe)</label>
+          <button type="button" id="btn-find-dakar-photo" class="btn btn-primary" style="display:none;margin-bottom:8px;">🔍 Trouver une photo correspondante</button><div id="dakar-photo-results" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px;"></div><label>Photo manuelle (appareil photo ou URL directe)</label>
           <input type="file" id="item-photo-file" accept="image/*" capture="environment">
           <input type="url" id="item-photo-url" placeholder="Ou collez l'URL https://... de la photo" style="margin-top:6px;">
           <img id="item-photo-preview" class="image-preview" alt="">
