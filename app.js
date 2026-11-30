@@ -164,20 +164,11 @@
 
     const box = $('items-container');
     if (!list.length) { box.innerHTML = '<div class="empty-state"><p style="font-size:36px;">📦</p><p>Aucun objet trouvé. Appuyez sur <strong>+</strong> !</p></div>'; return; }
-    const groups = {};
-    list.forEach(i => {
-      const name = (CATS[i.categorie]?.icon || "") + " " + (CATS[i.categorie]?.label || i.categorie) + " — " + (i.personne || "Moi");
-      (groups[name] = groups[name] || []).push(i);
-    });
-    box.innerHTML = Object.entries(groups).map(([title, items]) => `
-      <div class="collection-group">
-        <div class="collection-header"><h2>${esc(title)}</h2><span class="collection-count">${items.length}</span></div>
-        ${items.map(i => {
-          const m = CATS[i.categorie] || CATS.bd;
-          const sub = i.serie ? esc(i.serie) : '';
-          return `<div class="item-card" data-id="${i.id}"><div class="item-info"><span class="type-badge ${i.categorie}">${m.icon} ${m.label}</span><h3>${esc(i.titre)}</h3>${sub ? `<p>${sub}</p>` : ''}</div></div>`;
-        }).join('')}
-      </div>`).join('');
+    box.innerHTML = `<div class="collection-group">` + list.map(i => {
+      const m = CATS[i.categorie] || CATS.bd;
+      const sub = i.serie ? esc(i.serie) : '';
+      return `<div class="item-card" data-id="${i.id}"><div class="item-info"><span class="type-badge ${i.categorie}">${m.icon} ${m.label}</span><h3>${esc(i.titre)}</h3>${sub ? `<p>${sub}</p>` : ''}</div></div>`;
+    }).join('') + `</div>`;
     box.querySelectorAll('.item-card').forEach(c => c.addEventListener('click', () => openDetail(c.dataset.id)));
   }
 
