@@ -78,15 +78,31 @@
   }
 
 
+  function samePerson(a, b) {
+    return String(a || 'Moi').trim().toLowerCase() === String(b || 'Moi').trim().toLowerCase();
+  }
+
   function updateColFilter() {
-    const cat = $('filter-categorie').value;
-    const pers = $('active-personne').value;
+    const pers = $('active-personne').value || 'Moi';
+    const selC = $('filter-categorie');
     const selS = $('filter-serie');
     if (!selS || !selS.options) return;
-    const prev = selS.value || 'all';
+
+    const myItems = allItems.filter(i => samePerson(i.personne, pers));
+    if (selC && selC.options) {
+      const prevC = selC.value || 'all';
+      const usedCats = [...new Set(myItems.map(i => i.categorie).filter(Boolean))];
+      const catOpts = usedCats.length ? usedCats : Object.keys(CATS);
+      selC.innerHTML = '<option value="all">🏷️ Toutes ses catégories (' + myItems.length + ')</option>' +
+        catOpts.map(c => `<option value="${esc(c)}">${CATS[c]?.icon || ''} ${CATS[c]?.label || esc(c)}</option>`).join('');
+      selC.value = catOpts.includes(prevC) ? prevC : 'all';
+    }
+
+    const cat = selC ? selC.value : 'all';
+    const prevS = selS.value || 'all';
 
     const placeholders = {
-      all: '🔍 Rechercher titre, série, set, auteur, santonnier, réf...',
+      all: '🔍 Rechercher dans la collection de ' + pers + '...',
       bd: '🔍 Rechercher BD : titre, série, auteur, éditeur, tome, ISBN...',
       lego: '🔍 Rechercher LEGO : nom du set, thème, n° set, pièces...',
       santon: '🔍 Rechercher Santon : nom (Augustin...), collection, réf (7131)...',
@@ -95,27 +111,27 @@
     if ($('search-input')) $('search-input').placeholder = placeholders[cat] || placeholders.all;
 
     const series = [...new Set(
-      allItems
-        .filter(i => (cat === 'all' || i.categorie === cat) && (pers === 'all' || i.personne === pers))
+      myItems
+        .filter(i => cat === 'all' || i.categorie === cat)
         .map(i => (i.serie || '').trim())
         .filter(Boolean)
     )].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
 
     const labelAll = cat === 'lego' ? '📂 Tous thèmes LEGO' : (cat === 'santon' ? '📂 Toutes collections' : '📂 Toutes séries / thèmes');
     selS.innerHTML = `<option value="all">${labelAll}</option>` + series.map(sr => `<option value="${esc(sr)}">${esc(sr)}</option>`).join('');
-    selS.value = series.includes(prev) ? prev : 'all';
+    selS.value = series.includes(prevS) ? prevS : 'all';
   }
 
   function renderItems() {
     const cat = $('filter-categorie').value;
-    const pers = $('active-personne').value;
+    const pers = $('active-personne').value || 'Moi';
     const serieFilter = $('filter-serie').value || 'all';
     const sortMode = $('filter-sort').value || 'serie_num';
     const q = $('search-input').value.toLowerCase().trim();
 
     const list = allItems.filter(i => {
+      if (!samePerson(i.personne, pers)) return false;
       if (cat !== 'all' && i.categorie !== cat) return false;
-      if (pers !== 'all' && i.personne !== pers) return false;
       if (serieFilter !== 'all' && (i.serie || '').trim() !== serieFilter) return false;
       if (q && ![i.titre, i.serie, i.numero, i.auteur_marque, i.editeur, i.annee, i.code_barre, i.notes].join(' ').toLowerCase().includes(q)) return false;
       return true;
