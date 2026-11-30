@@ -8,7 +8,7 @@
 
   const CATS = {
     bd: { icon: '📚', label: 'BD', num: 'Tome', author: 'Auteur(s)', editor: 'Éditeur', ref: 'ISBN / Code-barres' },
-    lego: { icon: '🧱', label: 'LEGO', num: 'N° de set', author: 'Thème', editor: 'Marque', ref: 'Code-barres EAN' },
+    lego: { icon: '🧱', label: 'LEGO', num: 'N° de set', author: 'Nombre de pièces', editor: 'Marque', ref: 'Code-barres EAN' },
     santon: { icon: '🏺', label: 'Santon', num: 'Taille', author: 'Santonnier', editor: 'Finition', ref: 'Référence' },
     vehicule: { icon: '🚗', label: 'Véhicule', num: 'Échelle', author: 'Fabricant', editor: 'Marque', ref: 'Référence' }
   };

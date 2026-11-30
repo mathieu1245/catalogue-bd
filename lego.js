@@ -62,12 +62,12 @@ window.LegoModule = (() => {
       titre: cleanTitle,
       serie: theme,
       numero: setNum,
-      auteur_marque: subtheme ? (theme + ' - ' + subtheme) : (theme || 'LEGO'),
+      auteur_marque: piecesRaw ? (piecesRaw + ' pièces') : '',
       editeur: 'LEGO',
       annee: year,
       code_barre: ean,
       photo_url: ogImage || ('https://' + imgHost + '/sets/images/' + setNum + '-1.jpg'),
-      notes: notesParts.join(' • ')
+      notes: subtheme ? ('Sous-thème : ' + subtheme) : ''
     };
   }
 
