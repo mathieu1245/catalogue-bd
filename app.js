@@ -372,7 +372,6 @@ function openDetail(id) {
   $('detail-body').innerHTML =
     photoHtml +
     '<p><strong>Catégorie :</strong> ' + m.label + '</p>' +
-    '<p><strong>Personne :</strong> ' + esc(i.personne || 'Moi') + '</p>' +
     (i.serie ? '<p><strong>Série :</strong> ' + esc(i.serie) + '</p>' : '') +
     (i.numero ? '<p><strong>Numéro :</strong> #' + esc(i.numero) + '</p>' : '') +
     (i.auteur_marque ? '<p><strong>' + m.author + ' :</strong> ' + esc(i.auteur_marque) + '</p>' : '') +
