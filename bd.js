@@ -175,59 +175,93 @@ window.BDModule = (() => {
     } catch (e) { return []; }
   }
 
-  async function findCoverForItem(item) {
-    if (!item || item.photo_url) return item?.photo_url || '';
-    const shortQ = [item.serie, item.titre].filter(Boolean).join(' ').replace(/\([^)]*\)/g, '').trim();
-    if (shortQ) {
-      const gb = await searchGoogleBooks(shortQ, false);
-      const withImg = gb.find(x => x.photo_url);
-      if (withImg) return withImg.photo_url;
-    }
-    const clean = cleanIsbn(item.code_barre);
-    if (clean.length === 13 || clean.length === 10) {
-      const isbn13 = clean.length === 10 ? isbn10to13(clean) : clean;
-      const olUrl = 'https://covers.openlibrary.org/b/isbn/' + isbn13 + '-L.jpg?default=false';
+  function extractWebBookMeta(html, fallbackIsbn = '') {
+    if (!html) return null;
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const getMeta = (sel) => doc.querySelector(sel)?.getAttribute('content')?.trim() || '';
+    let jsonProd = null;
+    for (const sc of Array.from(doc.querySelectorAll('script[type="application/ld+json"]'))) {
       try {
-        const chk = await fetch(olUrl, { method: 'HEAD' });
-        if (chk.ok) return olUrl;
+        const d = JSON.parse(sc.textContent);
+        const arr = Array.isArray(d) ? d : (d['@graph'] ? d['@graph'] : [d]);
+        const b = arr.find(x => x && /Book|Product|Comic/i.test(String(x['@type'] || '')));
+        if (b) { jsonProd = b; break; }
       } catch (e) {}
     }
-    const searchQ = clean || shortQ;
-    if (searchQ) {
-      const babHost = ['www', 'babelio', 'com'].join('.');
-      const html = await fetchViaSupabaseProxy('https://' + babHost + '/recherche.php?Recherche=' + encodeURIComponent(searchQ));
-      if (html) {
-        const mImg = html.match(/(?:https?:\/\/www\.babelio\.com)?\/couv\/[A-Za-z0-9_.-]+\.(?:jpg|jpeg|png|webp)/i);
-        if (mImg) {
-          const u = mImg.at(0);
-          return u.startsWith('http') ? u : ('https://' + babHost + u);
-        }
-        const mBook = html.match(/href="(\/livres\/[^"]+)"/i);
-        if (mBook) {
-          const bookHtml = await fetchViaSupabaseProxy('https://' + babHost + mBook.at(1));
-          const mOg = bookHtml?.match(/property="og:image"\s+content="([^"]+)"/i) || bookHtml?.match(/content="([^"]+)"\s+property="og:image"/i);
-          if (mOg && !/logo|default/i.test(mOg.at(1))) return mOg.at(1);
-        }
-      }
-      const ddgHost = ['html', 'duckduckgo', 'com'].join('.');
-      const ddgHtml = await fetchViaSupabaseProxy('https://' + ddgHost + '/html/?q=' + encodeURIComponent('"' + searchQ + '"'));
-      if (ddgHtml) {
-        const doc = new DOMParser().parseFromString(ddgHtml, 'text/html');
-        const links = Array.from(doc.querySelectorAll('a.result__a')).map(a => a.getAttribute('href')).filter(u => u && /^https?:\/\//i.test(u));
-        for (const link of links.slice(0, 2)) {
-          const pHtml = await fetchViaSupabaseProxy(link);
-          const mOg = pHtml?.match(/property="og:image"\s+content="([^"]+)"/i) || pHtml?.match(/content="([^"]+)"\s+property="og:image"/i);
-          if (mOg && /^https?:\/\//i.test(mOg.at(1)) && !/logo|favicon|sprite/i.test(mOg.at(1))) return mOg.at(1);
-        }
-      }
-    }
-    return '';
+    const rawTitle = jsonProd?.name || getMeta('meta[property="og:title"]') || doc.querySelector('h1')?.textContent?.trim() || '';
+    if (!rawTitle) return null;
+    const cleanT = rawTitle.split('|').at(0).split(' - Babelio').at(0).trim();
+    const p = parseBdTitle(cleanT);
+    const img = (Array.isArray(jsonProd?.image) ? jsonProd.image.at(0) : (jsonProd?.image?.url || jsonProd?.image)) || getMeta('meta[property="og:image"]');
+    const auth = Array.isArray(jsonProd?.author) ? jsonProd.author.map(a => a.name || a).join(', ') : (jsonProd?.author?.name || jsonProd?.author || doc.querySelector('.livre_auteurs, [itemprop="author"]')?.textContent?.trim() || '');
+    const pub = jsonProd?.publisher?.name || jsonProd?.publisher || doc.querySelector('[itemprop="publisher"]')?.textContent?.trim() || '';
+    const dateRaw = jsonProd?.datePublished || doc.querySelector('[itemprop="datePublished"]')?.textContent || getMeta('meta[property="og:description"]') || '';
+    const yearM = String(dateRaw).match(/(19|20)\d{2}/);
+    const desc = (jsonProd?.description || getMeta('meta[property="og:description"]') || getMeta('meta[name="description"]') || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    return {
+      source: 'Web / Babelio',
+      titre: p.titre,
+      serie: p.serie,
+      numero: p.numero,
+      auteur_marque: String(auth || '').replace(/\s+/g, ' ').trim(),
+      editeur: String(pub || '').trim(),
+      annee: yearM ? yearM.at(0) : '',
+      code_barre: fallbackIsbn,
+      photo_url: img && /^https?:\/\//i.test(img) && !/logo|favicon|sprite/i.test(img) ? img : '',
+      notes: desc.slice(0, 400)
+    };
   }
 
-  async function enrichCovers(results) {
-    if (!Array.isArray(results) || !results.length) return results;
-    const first = results.at(0);
-    for (const r of results.slice(1)) {
+  async function searchWebBookFallback(query, fallbackIsbn = '') {
+    const q = String(query || '').trim();
+    if (!q) return null;
+    const babHost = ['www', 'babelio', 'com'].join('.');
+    const html = await fetchViaSupabaseProxy('https://' + babHost + '/recherche.php?Recherche=' + encodeURIComponent(q));
+    if (html) {
+      const mBook = html.match(/href="(\/livres\/[^"]+)"/i);
+      if (mBook) {
+        const bookHtml = await fetchViaSupabaseProxy('https://' + babHost + mBook.at(1));
+        const meta = extractWebBookMeta(bookHtml, fallbackIsbn);
+        if (meta && meta.titre) {
+          if (!meta.photo_url) {
+            const mImg = bookHtml?.match(/(?:https?:\/\/www\.babelio\.com)?\/couv\/[A-Za-z0-9_.-]+\.(?:jpg|jpeg|png|webp)/i);
+            if (mImg) meta.photo_url = mImg.at(0).startsWith('http') ? mImg.at(0) : ('https://' + babHost + mImg.at(0));
+          }
+          return meta;
+        }
+      }
+      const mImgOnly = html.match(/(?:https?:\/\/www\.babelio\.com)?\/couv\/[A-Za-z0-9_.-]+\.(?:jpg|jpeg|png|webp)/i);
+      if (mImgOnly) {
+        const u = mImgOnly.at(0).startsWith('http') ? mImgOnly.at(0) : ('https://' + babHost + mImgOnly.at(0));
+        return { source: 'Babelio', titre: '', serie: '', numero: '', auteur_marque: '', editeur: '', annee: '', code_barre: fallbackIsbn, photo_url: u, notes: '' };
+      }
+    }
+    const ddgHost = ['html', 'duckduckgo', 'com'].join('.');
+    const ddgHtml = await fetchViaSupabaseProxy('https://' + ddgHost + '/html/?q=' + encodeURIComponent('"' + q + '"'));
+    if (ddgHtml) {
+      const doc = new DOMParser().parseFromString(ddgHtml, 'text/html');
+      const links = Array.from(doc.querySelectorAll('a.result__a')).map(a => a.getAttribute('href')).filter(u => u && /^https?:\/\//i.test(u));
+      for (const link of links.slice(0, 2)) {
+        const pHtml = await fetchViaSupabaseProxy(link);
+        const meta = extractWebBookMeta(pHtml, fallbackIsbn);
+        if (meta && (meta.titre || meta.photo_url)) return meta;
+      }
+    }
+    return null;
+  }
+
+  async function enrichCovers(results, fallbackQuery = '') {
+    const list = Array.isArray(results) ? results : [];
+    const clean = cleanIsbn(fallbackQuery);
+    const isbn13 = clean.length === 10 ? isbn10to13(clean) : (clean.length === 13 ? clean : '');
+
+    if (!list.length) {
+      const webItem = await searchWebBookFallback(isbn13 || fallbackQuery, isbn13);
+      return webItem && (webItem.titre || webItem.photo_url) ? [webItem] : [];
+    }
+
+    const first = list.at(0);
+    for (const r of list.slice(1)) {
       if (!first.serie && r.serie) first.serie = r.serie;
       if (!first.numero && r.numero) first.numero = r.numero;
       if (!first.auteur_marque && r.auteur_marque) first.auteur_marque = r.auteur_marque;
@@ -237,12 +271,30 @@ window.BDModule = (() => {
       if (!first.notes && r.notes) first.notes = r.notes;
       if (!first.photo_url && r.photo_url) first.photo_url = r.photo_url;
     }
-    if (!first.photo_url) {
-      const found = await findCoverForItem(first);
-      if (found) first.photo_url = found;
+
+    if (!first.photo_url || !first.auteur_marque || !first.editeur) {
+      const shortQ = [first.serie, first.titre].filter(Boolean).join(' ').replace(/\([^)]*\)/g, '').trim();
+      if (shortQ && !first.photo_url) {
+        const gb = await searchGoogleBooks(shortQ, false);
+        const withImg = gb.find(x => x.photo_url);
+        if (withImg) first.photo_url = withImg.photo_url;
+      }
+      if (!first.photo_url && (isbn13 || shortQ)) {
+        const webMeta = await searchWebBookFallback(isbn13 || shortQ, isbn13);
+        if (webMeta) {
+          if (!first.titre && webMeta.titre) first.titre = webMeta.titre;
+          if (!first.serie && webMeta.serie) first.serie = webMeta.serie;
+          if (!first.numero && webMeta.numero) first.numero = webMeta.numero;
+          if (!first.auteur_marque && webMeta.auteur_marque) first.auteur_marque = webMeta.auteur_marque;
+          if (!first.editeur && webMeta.editeur) first.editeur = webMeta.editeur;
+          if (!first.annee && webMeta.annee) first.annee = webMeta.annee;
+          if (!first.notes && webMeta.notes) first.notes = webMeta.notes;
+          if (!first.photo_url && webMeta.photo_url) first.photo_url = webMeta.photo_url;
+        }
+      }
     }
-    results.forEach(r => { if (!r.photo_url && first.photo_url) r.photo_url = first.photo_url; });
-    return results;
+    list.forEach(r => { if (!r.photo_url && first.photo_url) r.photo_url = first.photo_url; });
+    return list;
   }
 
   async function lookupByIsbn(rawCode) {
@@ -254,7 +306,7 @@ window.BDModule = (() => {
     const tasks = [searchBnF(isbn13, true), searchGoogleBooks(isbn13, true), searchOpenLibrary(isbn13, true)];
     if (isbn10) tasks.push(searchBnF(isbn10, true), searchGoogleBooks(isbn10, true));
     const settled = await Promise.all(tasks);
-    return await enrichCovers(settled.flat());
+    return await enrichCovers(settled.flat(), isbn13);
   }
 
   async function lookupByTitle(query) {
@@ -262,7 +314,7 @@ window.BDModule = (() => {
     if (!q) return [];
     ScannerModule.setStatus('Recherche BD "' + q + '"...', 'searching');
     const [bnf, gb, ol] = await Promise.all([searchBnF(q, false), searchGoogleBooks(q, false), searchOpenLibrary(q, false)]);
-    return await enrichCovers([...bnf, ...gb, ...ol]);
+    return await enrichCovers([...bnf, ...gb, ...ol], q);
   }
 
   return { cleanIsbn, lookupByIsbn, lookupByTitle };
