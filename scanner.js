@@ -42,6 +42,13 @@ window.ScannerModule = (() => {
     return ((10 - (sum % 10)) % 10) === Number(code.charAt(11));
   }
 
+  function isValidUpc12(code) {
+    if (!/^\d{12}$/.test(code)) return false;
+    let sum = 0;
+    for (let i = 0; i < 11; i++) sum += Number(code.charAt(i)) * (i % 2 === 0 ? 3 : 1);
+    return ((10 - (sum % 10)) % 10) === Number(code.charAt(11));
+  }
+
   function isValidBarcode(code, mode) {
     const c = String(code || '').trim();
     if (mode === 'bd') return isValidEan13(c);
