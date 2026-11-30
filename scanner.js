@@ -107,12 +107,14 @@ window.ScannerModule = (() => {
     const btnStop = document.getElementById('btn-stop-scan');
     const mode = document.getElementById('item-categorie')?.value || 'bd';
     const labelOcr = mode === 'lego' ? '1. N. Set LEGO (4-6 chiffres)' : (mode === 'santon' ? '1. Réf. Santon Escoffier (4 chiffres)' : '1. N. ISBN / ISSN');
+    const overlayHtml = mode === 'santon'
+      ? '<div style="width:92%;height:48%;border:2.5px dashed #0a84ff;border-radius:10px;background:rgba(10,132,255,0.12);box-shadow:0 0 0 9999px rgba(0,0,0,0.35);position:relative;"><span style="position:absolute;top:-20px;left:4px;background:#0a84ff;color:#fff;font-size:11px;font-weight:600;padding:2px 7px;border-radius:4px;">' + labelOcr + '</span></div>'
+      : '<div style="width:92%;height:28%;border:2.5px dashed #0a84ff;border-radius:8px;background:rgba(10,132,255,0.1);position:relative;"><span style="position:absolute;top:-18px;left:4px;background:#0a84ff;color:#fff;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;">' + labelOcr + '</span></div>' +
+        '<div style="width:92%;height:46%;border:2.5px solid #34c759;border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,0.35);position:relative;"><span style="position:absolute;bottom:-18px;left:4px;background:#34c759;color:#fff;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;">2. Code-barres</span></div>';
     container.innerHTML = '<div style="position:relative;width:100%;max-width:440px;margin:10px auto 0;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4/3;">' +
       '<video id="dual-scan-video" autoplay muted playsinline style="width:100%;height:100%;object-fit:cover;display:block;"></video>' +
       '<div style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;padding:12px;pointer-events:none;">' +
-      '<div style="width:92%;height:28%;border:2.5px dashed #0a84ff;border-radius:8px;background:rgba(10,132,255,0.1);position:relative;"><span style="position:absolute;top:-18px;left:4px;background:#0a84ff;color:#fff;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;">' + labelOcr + '</span></div>' +
-      '<div style="width:92%;height:46%;border:2.5px solid #34c759;border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,0.35);position:relative;"><span style="position:absolute;bottom:-18px;left:4px;background:#34c759;color:#fff;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;">2. Code-barres</span></div>' +
-      '</div></div>';
+      overlayHtml + '</div></div>';
     container.classList.add('active');
     btnStop.style.display = 'inline-block';
     setStatus('Démarrage caméra...', 'searching');
@@ -129,7 +131,7 @@ window.ScannerModule = (() => {
       };
 
       // 1. Décodage code-barres vidéo continu haute vitesse (@zxing/browser)
-      if (window.ZXingBrowser && window.ZXingBrowser.BrowserMultiFormatReader) {
+      if (mode !== 'santon' && window.ZXingBrowser && window.ZXingBrowser.BrowserMultiFormatReader) {
         const reader = new window.ZXingBrowser.BrowserMultiFormatReader();
         zxingControls = await reader.decodeFromConstraints(
           { audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } },
@@ -163,8 +165,9 @@ window.ScannerModule = (() => {
               await w.setParameters({ tessedit_char_whitelist: '0123456789ISBNisbnXx- ', tessedit_pageseg_mode: '6' });
             }
             const vw = video.videoWidth, vh = video.videoHeight;
-            const sx = Math.floor(vw * 0.06), sy = Math.floor(vh * 0.08);
-            const sw = Math.floor(vw * 0.88), sh = Math.floor(vh * 0.32);
+            const isSanton = (mode === 'santon');
+            const sx = Math.floor(vw * 0.06), sy = Math.floor(vh * (isSanton ? 0.24 : 0.08));
+            const sw = Math.floor(vw * 0.88), sh = Math.floor(vh * (isSanton ? 0.52 : 0.32));
             const outW = Math.min(480, sw);
             const outH = Math.round(sh * (outW / sw));
             ocrCanvas.width = outW; ocrCanvas.height = outH;
