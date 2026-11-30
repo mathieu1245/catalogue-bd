@@ -188,18 +188,57 @@ window.BDModule = (() => {
         if (b) { jsonProd = b; break; }
       } catch (e) {}
     }
-    const rawTitle = jsonProd?.name || getMeta('meta[property="og:title"]') || doc.querySelector('h1')?.textContent?.trim() || '';
+
+    const ogTitle = getMeta('meta[property="og:title"]');
+    const h1Title = doc.querySelector('.livre_con h1, h1[itemprop="name"], h1')?.textContent?.trim() || '';
+    let rawTitle = jsonProd?.name || h1Title || ogTitle || '';
     if (!rawTitle) return null;
-    const cleanT = rawTitle.split('|').at(0).split(' - Babelio').at(0).trim();
-    const p = parseBdTitle(cleanT);
-    const img = (Array.isArray(jsonProd?.image) ? jsonProd.image.at(0) : (jsonProd?.image?.url || jsonProd?.image)) || getMeta('meta[property="og:image"]');
-    const auth = Array.isArray(jsonProd?.author) ? jsonProd.author.map(a => a.name || a).join(', ') : (jsonProd?.author?.name || jsonProd?.author || doc.querySelector('.livre_auteurs, [itemprop="author"]')?.textContent?.trim() || '');
-    const pub = jsonProd?.publisher?.name || jsonProd?.publisher || doc.querySelector('[itemprop="publisher"]')?.textContent?.trim() || '';
-    const dateRaw = jsonProd?.datePublished || doc.querySelector('[itemprop="datePublished"]')?.textContent || getMeta('meta[property="og:description"]') || '';
+
+    // Nettoyer le format Babelio "Titre, tome 3 - Auteur - Babelio"
+    let cleanT = rawTitle.split('|').at(0).replace(/\s*-\s*Babelio$/i, '').trim();
+    const partsDash = cleanT.split(' - ');
+    let dashAuthor = '';
+    if (partsDash.length >= 2 && !h1Title) {
+      dashAuthor = partsDash.pop().trim();
+      cleanT = partsDash.join(' - ').trim();
+    }
+
+    const sagaEl = doc.querySelector('a[href*="/series/"], a[href*="/serie/"], .livre_saga a')?.textContent?.trim() || '';
+    const p = parseBdTitle(cleanT, sagaEl);
+
+    // Recherche complémentaire du numéro de tome dans og:title, H1 ou la description
+    const fullContext = [h1Title, ogTitle, sagaEl, getMeta('meta[property="og:description"]')].join(' ');
+    if (!p.numero) {
+      const mTome = fullContext.match(/(?:tome|t\.?|vol\.?|n°|no|#)\s*(\d{1,3})/i);
+      if (mTome) p.numero = mTome.at(1);
+    }
+    if (!p.serie && sagaEl) {
+      p.serie = sagaEl.replace(/[,\s]+(?:tome|t\.?)\s*\d+.*$/i, '').trim();
+    }
+
+    const img = (Array.isArray(jsonProd?.image) ? jsonProd.image.at(0) : (jsonProd?.image?.url || jsonProd?.image)) ||
+      doc.querySelector('.livre_con img[src*="/couv/"], img[itemprop="image"]')?.getAttribute('src') ||
+      getMeta('meta[property="og:image"]');
+
+    const auth = (Array.isArray(jsonProd?.author) ? jsonProd.author.map(a => a.name || a).join(', ') : (jsonProd?.author?.name || jsonProd?.author)) ||
+      doc.querySelector('.livre_auteurs a, [itemprop="author"]')?.textContent?.trim() ||
+      dashAuthor;
+
+    const refsText = doc.querySelector('.livre_refs')?.textContent || '';
+    const pubMatch = refsText.match(/Éditeur\s*:\s*([^\n(]+)/i);
+    const pub = jsonProd?.publisher?.name || jsonProd?.publisher ||
+      doc.querySelector('[itemprop="publisher"], a[href*="/editeur/"]')?.textContent?.trim() ||
+      (pubMatch ? pubMatch.at(1).trim() : '');
+
+    const dateRaw = jsonProd?.datePublished || doc.querySelector('[itemprop="datePublished"]')?.textContent || refsText || getMeta('meta[property="og:description"]') || '';
     const yearM = String(dateRaw).match(/(19|20)\d{2}/);
-    const desc = (jsonProd?.description || getMeta('meta[property="og:description"]') || getMeta('meta[name="description"]') || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    const desc = (jsonProd?.description || doc.querySelector('#d_bio, .livre_resume')?.textContent || getMeta('meta[property="og:description"]') || getMeta('meta[name="description"]') || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+
+    let absImg = String(img || '').trim();
+    if (absImg && absImg.startsWith('/')) absImg = 'https://babelio.com' + absImg;
+
     return {
-      source: 'Web / Babelio',
+      source: 'Babelio / Web',
       titre: p.titre,
       serie: p.serie,
       numero: p.numero,
@@ -207,7 +246,7 @@ window.BDModule = (() => {
       editeur: String(pub || '').trim(),
       annee: yearM ? yearM.at(0) : '',
       code_barre: fallbackIsbn,
-      photo_url: img && /^https?:\/\//i.test(img) && !/logo|favicon|sprite/i.test(img) ? img : '',
+      photo_url: absImg && /^https?:\/\//i.test(absImg) && !/logo|favicon|sprite/i.test(absImg) ? absImg : '',
       notes: desc.slice(0, 400)
     };
   }
