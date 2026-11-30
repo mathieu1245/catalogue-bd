@@ -42,13 +42,6 @@ window.ScannerModule = (() => {
     return ((10 - (sum % 10)) % 10) === Number(code.charAt(11));
   }
 
-  function isValidUpc12(code) {
-    if (!/^\d{12}$/.test(code)) return false;
-    let sum = 0;
-    for (let i = 0; i < 11; i++) sum += Number(code.charAt(i)) * (i % 2 === 0 ? 3 : 1);
-    return ((10 - (sum % 10)) % 10) === Number(code.charAt(11));
-  }
-
   function isValidBarcode(code, mode) {
     const c = String(code || '').trim();
     if (mode === 'bd') return isValidEan13(c);
@@ -60,35 +53,26 @@ window.ScannerModule = (() => {
     const raw = String(text || '').toUpperCase();
     const norm = raw.replace(/[OQ]/g, '0').replace(/[IL|]/g, '1').replace(/[^0-9X]/g, '');
     if (mode === 'bd') {
-      // 1. ISBN-13 (978 ou 979) avec clé valide
-      const m13 = norm.match(/97[89]\d{10}/g);
-      if (m13) {
-        for (const cand of m13) { if (isValidEan13(cand)) return cand; }
-      }
-      // 2. ISBN-10 français (commençant par 2) ou précédé de ISBN avec clé modulo 11 valide
+      const m13 = norm.match(/97\d{10}/g);
+      if (m13) { for (const cand of m13) { if (isValidEan13(cand)) return cand; } }
       const m10All = norm.match(/2\d{8}[\dX]/g);
-      if (m10All) {
-        for (const cand of m10All) { if (isValidIsbn10(cand)) return cand; }
-      }
+      if (m10All) { for (const cand of m10All) { if (isValidIsbn10(cand)) return cand; } }
       const isbnTag = raw.match(/ISBN[\s:.-]*([0-9OIl|\s-]{9,17}[0-9X])/);
       if (isbnTag) {
         const cleanTag = isbnTag.at(1).replace(/[OQ]/g, '0').replace(/[IL|]/g, '1').replace(/[^0-9X]/g, '');
         if (cleanTag.length === 13 && isValidEan13(cleanTag)) return cleanTag;
         if (cleanTag.length === 10 && isValidIsbn10(cleanTag)) return cleanTag;
       }
-      // 3. ISSN (XXXX-XXXX ou 977...)
       const issnTag = raw.match(/ISSN[\s:.-]*([0-9OIl|\s-]{7,10}[0-9X])/);
       if (issnTag) {
         const cleanIssn = issnTag.at(1).replace(/[OQ]/g, '0').replace(/[IL|]/g, '1').replace(/[^0-9X]/g, '');
         if (cleanIssn.length === 8 && isValidIssn8(cleanIssn)) return cleanIssn.slice(0, 4) + '-' + cleanIssn.slice(4);
       }
-      const m977 = norm.match(/977\d{10}/g);
-      if (m977) {
-        for (const cand of m977) { if (isValidEan13(cand)) return cand; }
-      }
     } else if (mode === 'lego') {
-      const mEan = norm.match(/\d{12,13}/);
-      if (mEan) return mEan.at(0);
+      const mLegoBar = norm.match(/(?:570201\d{7}|673419\d{6})/);
+      if (mLegoBar) return mLegoBar.at(0);
+      const m5 = raw.match(/\b\d{5}\b/);
+      if (m5) return m5.at(0);
       const mSet = raw.match(/\b\d{4,6}\b/);
       if (mSet) return mSet.at(0);
     }
@@ -106,6 +90,7 @@ window.ScannerModule = (() => {
     if (container) { container.innerHTML = ''; container.classList.remove('active'); }
     if (btnStop) btnStop.style.display = 'none';
   }
+
   async function startCamera(onDetected) {
     await stopCamera();
     const container = document.getElementById('reader-container');
