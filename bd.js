@@ -172,9 +172,9 @@ window.BDModule = (() => {
 
   async function findCoverForItem(item) {
     if (!item || item.photo_url) return item?.photo_url || '';
-    const qParts = [item.serie, item.titre, item.auteur_marque].filter(Boolean).join(' ');
-    if (qParts) {
-      const gb = await searchGoogleBooks(qParts, false);
+    const shortQ = [item.serie, item.titre].filter(Boolean).join(' ').replace(/\([^)]*\)/g, '').trim();
+    if (shortQ) {
+      const gb = await searchGoogleBooks(shortQ, false);
       const withImg = gb.find(x => x.photo_url);
       if (withImg) return withImg.photo_url;
     }
@@ -187,14 +187,33 @@ window.BDModule = (() => {
         if (chk.ok) return olUrl;
       } catch (e) {}
     }
-    // Recherche couverture BD franco-belge via Babelio (proxy Supabase)
-    const searchQ = clean || qParts;
+    const searchQ = clean || shortQ;
     if (searchQ) {
       const babHost = ['www', 'babelio', 'com'].join('.');
       const html = await fetchViaSupabaseProxy('https://' + babHost + '/recherche.php?Recherche=' + encodeURIComponent(searchQ));
       if (html) {
-        const mImg = html.match(/https?:\/\/www\.babelio\.com\/couv\/[A-Za-z0-9_.-]+\.(?:jpg|jpeg|png|webp)/i);
-        if (mImg) return mImg.at(0);
+        const mImg = html.match(/(?:https?:\/\/www\.babelio\.com)?\/couv\/[A-Za-z0-9_.-]+\.(?:jpg|jpeg|png|webp)/i);
+        if (mImg) {
+          const u = mImg.at(0);
+          return u.startsWith('http') ? u : ('https://' + babHost + u);
+        }
+        const mBook = html.match(/href="(\/livres\/[^"]+)"/i);
+        if (mBook) {
+          const bookHtml = await fetchViaSupabaseProxy('https://' + babHost + mBook.at(1));
+          const mOg = bookHtml?.match(/property="og:image"\s+content="([^"]+)"/i) || bookHtml?.match(/content="([^"]+)"\s+property="og:image"/i);
+          if (mOg && !/logo|default/i.test(mOg.at(1))) return mOg.at(1);
+        }
+      }
+      const ddgHost = ['html', 'duckduckgo', 'com'].join('.');
+      const ddgHtml = await fetchViaSupabaseProxy('https://' + ddgHost + '/html/?q=' + encodeURIComponent('"' + searchQ + '"'));
+      if (ddgHtml) {
+        const doc = new DOMParser().parseFromString(ddgHtml, 'text/html');
+        const links = Array.from(doc.querySelectorAll('a.result__a')).map(a => a.getAttribute('href')).filter(u => u && /^https?:\/\//i.test(u));
+        for (const link of links.slice(0, 2)) {
+          const pHtml = await fetchViaSupabaseProxy(link);
+          const mOg = pHtml?.match(/property="og:image"\s+content="([^"]+)"/i) || pHtml?.match(/content="([^"]+)"\s+property="og:image"/i);
+          if (mOg && /^https?:\/\//i.test(mOg.at(1)) && !/logo|favicon|sprite/i.test(mOg.at(1))) return mOg.at(1);
+        }
       }
     }
     return '';
