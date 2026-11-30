@@ -149,7 +149,7 @@ window.WebScraperModule = (() => {
     
     const parsed = isEscoffier ? parseEscoffierTitle(jsonLd.titre || ogTitle, ref) : { titre: (jsonLd.titre || ogTitle).split('|').at(0).split(' - ').at(0).trim(), serie: '' };
     const yearMatch = (parsed.titre + ' ' + ogDesc).match(/\b(19\d{2}|20\d{2})\b/);
-    const scaleMatch = category === 'vehicule' ? (parsed.titre + ' ' + ogDesc).match(/\b1\s*[:/]\s*(12|18|24|32|43|50|64|87)\b/) : null;
+    const scaleMatch = (category === 'vehicule' || category === 'paris-dakar') ? (parsed.titre + ' ' + ogDesc).match(/\b1\s*[:/]\s*(12|18|24|32|43|50|64|87)\b/) : null;
     const sizeMatch = category === 'santon' ? (parsed.titre + ' ' + ogDesc).match(/\b(\d{1,2})\s*cm\b/i) : null;
 
     const crumbText = doc.querySelector('.breadcrumbs')?.textContent || '';
