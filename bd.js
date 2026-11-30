@@ -17,15 +17,25 @@ window.BDModule = (() => {
     let serie = String(subtitle || '').split(' / ').at(0).trim();
     let numero = '';
 
-    // Format BnF standard : "La confrérie des tempêtes. 1, Thoorak" ou "Astérix. 4, Astérix gladiateur"
-    const bnfDot = t.match(/^([^.;:]+)[.;]\s*(?:tome|t\.?|vol\.?|n°)?\s*(\d{1,3})\s*[,:-]\s*(.+)$/i);
-    if (bnfDot) {
-      if (!serie) serie = bnfDot.at(1).trim();
-      numero = bnfDot.at(2).trim();
-      t = bnfDot.at(3).trim();
+    // 1. Format parenthèses : "Ohé du génie ! (Léonard, #17)" ou "Ohé du génie (Léonard, tome 17)"
+    const parenMatch = t.match(/^(.+?)\s*\(([^,()]+)[,;]\s*(?:tome|t\.?|vol\.?|n°|no|#)?\s*(\d{1,3})\)\s*$/i);
+    if (parenMatch) {
+      t = parenMatch.at(1).trim();
+      if (!serie) serie = parenMatch.at(2).trim();
+      numero = parenMatch.at(3).trim();
     }
 
-    // Format "Série - Tome 1 : Titre" ou "Série, Tome 1 : Titre"
+    // 2. Format BnF : "La confrérie des tempêtes. 1, Thoorak"
+    if (!numero) {
+      const bnfDot = t.match(/^([^.;:]+)[.;]\s*(?:tome|t\.?|vol\.?|n°)?\s*(\d{1,3})\s*[,:-]\s*(.+)$/i);
+      if (bnfDot) {
+        if (!serie) serie = bnfDot.at(1).trim();
+        numero = bnfDot.at(2).trim();
+        t = bnfDot.at(3).trim();
+      }
+    }
+
+    // 3. Format "Léonard, tome 17 : Ohé du génie !" ou "Léonard - Tome 17 - Ohé du génie !"
     if (!numero) {
       const mFull = t.match(/^(.+?)\s*[-–:,]\s*(?:tome|t\.?|vol\.?|n°|no|#)\s*(\d{1,3})\s*[:.-]\s*(.+)$/i);
       if (mFull) {
@@ -35,7 +45,17 @@ window.BDModule = (() => {
       }
     }
 
-    // Recherche générale du numéro de tome
+    // 4. Format "Léonard 17 : Ohé du génie !" ou "Léonard 17 - Ohé du génie !"
+    if (!numero) {
+      const mNumTit = t.match(/^([A-Za-zÀ-ÿ'\s-]{2,35})\s+(\d{1,3})\s*[:.-]\s*(.+)$/);
+      if (mNumTit) {
+        if (!serie) serie = mNumTit.at(1).trim();
+        numero = mNumTit.at(2).trim();
+        t = mNumTit.at(3).trim();
+      }
+    }
+
+    // 5. Recherche générale du numéro de tome
     if (!numero) {
       const tomeMatch = (t + ' ' + serie).match(/(?:tome|t\.?|vol\.?|n°|no|#)\s*(\d{1,3})/i);
       if (tomeMatch) numero = tomeMatch.at(1);
@@ -389,6 +409,16 @@ window.BDModule = (() => {
           if (!first.notes && webMeta.notes) first.notes = webMeta.notes;
           if (!first.photo_url && webMeta.photo_url) first.photo_url = webMeta.photo_url;
         }
+      }
+    }
+    if ((!first.serie || !first.numero) && first.titre && first.source !== 'BnF') {
+      const bnfByTitle = await searchBnF(first.titre, false);
+      const matchBnf = bnfByTitle.find(b => b.serie && b.numero) || bnfByTitle.at(0);
+      if (matchBnf) {
+        if (!first.serie && matchBnf.serie) first.serie = matchBnf.serie;
+        if (!first.numero && matchBnf.numero) first.numero = matchBnf.numero;
+        if (!first.auteur_marque && matchBnf.auteur_marque) first.auteur_marque = matchBnf.auteur_marque;
+        if (!first.editeur && matchBnf.editeur) first.editeur = matchBnf.editeur;
       }
     }
     list.forEach(r => { if (!r.photo_url && first.photo_url) r.photo_url = first.photo_url; });
