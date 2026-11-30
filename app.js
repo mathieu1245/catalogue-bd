@@ -142,10 +142,12 @@
     const isLego = (cat === 'lego');
     const isSanton = (cat === 'santon');
     const srGrp = $('item-serie')?.closest('.form-group');
+    const nmGrp = $('item-numero')?.closest('.form-group');
     const edGrp = $('item-editeur')?.closest('.form-group');
     const ntGrp = $('item-notes')?.closest('.form-group');
     const anGrp = $('item-annee')?.closest('.form-group');
-    if (srGrp) srGrp.style.display = isSanton ? 'none' : 'block';
+    if (srGrp) srGrp.style.display = 'block';
+    if (nmGrp) nmGrp.style.display = isSanton ? 'none' : 'block';
     if (edGrp) edGrp.style.display = (isLego || isSanton) ? 'none' : 'block';
     if (ntGrp) ntGrp.style.display = isLego ? 'none' : 'block';
     if (anGrp) anGrp.style.display = isSanton ? 'none' : 'block';
