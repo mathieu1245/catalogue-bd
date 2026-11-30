@@ -139,18 +139,17 @@
     if (!isScan) ScannerModule.stopCamera();
     $('scanner-box').style.display = isScan ? 'block' : 'none';
     $('web-link-box').style.display = isScan ? 'none' : 'block';
-    isLego = (cat === 'lego');
+    const isLego = (cat === 'lego');
     const isSanton = (cat === 'santon');
+    const srGrp = $('item-serie')?.closest('.form-group');
     const edGrp = $('item-editeur')?.closest('.form-group');
     const ntGrp = $('item-notes')?.closest('.form-group');
     const anGrp = $('item-annee')?.closest('.form-group');
+    if (srGrp) srGrp.style.display = isSanton ? 'none' : 'block';
     if (edGrp) edGrp.style.display = (isLego || isSanton) ? 'none' : 'block';
     if (ntGrp) ntGrp.style.display = isLego ? 'none' : 'block';
     if (anGrp) anGrp.style.display = isSanton ? 'none' : 'block';
-    isLego = (cat === 'lego');
-    if ($('item-editeur')?.parentElement) $('item-editeur').parentElement.style.display = isLego ? 'none' : 'block';
-    if ($('item-notes')?.parentElement) $('item-notes').parentElement.style.display = isLego ? 'none' : 'block';
-    $('api-query-input').placeholder = cat === 'bd' ? 'ISBN ou titre de BD...' : 'N° set LEGO (ex: 75192) ou EAN...';
+    $('api-query-input').placeholder = cat === 'bd' ? 'ISBN ou titre de BD...' : (cat === 'santon' ? 'Réf. Escoffier (ex: 7131) ou nom (Augustin)...' : 'N° set LEGO (ex: 75192)...');
     
   }
 
