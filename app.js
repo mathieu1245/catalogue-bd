@@ -150,9 +150,8 @@
         <div class="collection-header"><h2>${esc(title)}</h2><span class="collection-count">${items.length}</span></div>
         ${items.map(i => {
           const m = CATS[i.categorie] || CATS.bd;
-          const img = i.photo_url ? `<img src="${esc(i.photo_url)}" class="item-photo" alt="">` : `<div class="item-photo-placeholder">${m.icon}</div>`;
           const sub = i.serie ? esc(i.serie) : '';
-          return `<div class="item-card" data-id="${i.id}">${img}<div class="item-info"><span class="type-badge ${i.categorie}">${m.label}</span><h3>${esc(i.titre)}</h3>${sub ? `<p>${sub}</p>` : ''}</div></div>`;
+          return `<div class="item-card" data-id="${i.id}"><div class="item-info"><span class="type-badge ${i.categorie}">${m.icon} ${m.label}</span><h3>${esc(i.titre)}</h3>${sub ? `<p>${sub}</p>` : ''}</div></div>`;
         }).join('')}
       </div>`).join('');
     box.querySelectorAll('.item-card').forEach(c => c.addEventListener('click', () => openDetail(c.dataset.id)));
@@ -354,7 +353,10 @@ function openDetail(id) {
   if (!i) return;
   currentDetailItem = i;
   const m = CATS[i.categorie] || CATS.bd;
+  if ($('detail-title')) $('detail-title').textContent = i.titre || 'Détails';
+  const photoHtml = i.photo_url ? '<div style="text-align:center;margin-bottom:14px;"><img src="' + esc(i.photo_url) + '" alt="" style="max-width:100%;max-height:260px;border-radius:10px;object-fit:contain;box-shadow:0 2px 10px rgba(0,0,0,0.12);"></div>' : '';
   $('detail-body').innerHTML =
+    photoHtml +
     '<p><strong>Catégorie :</strong> ' + m.label + '</p>' +
     '<p><strong>Personne :</strong> ' + esc(i.personne || 'Moi') + '</p>' +
     (i.serie ? '<p><strong>Série :</strong> ' + esc(i.serie) + '</p>' : '') +
