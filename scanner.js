@@ -154,11 +154,18 @@ window.ScannerModule = (() => {
         const w = await getOcrWorker();
         if (w && video.readyState >= 2 && video.videoWidth) {
           try {
+            if (mode === 'lego') {
+              await w.setParameters({ tessedit_char_whitelist: '0123456789 ', tessedit_pageseg_mode: '6' });
+            } else {
+              await w.setParameters({ tessedit_char_whitelist: '0123456789ISBNisbnXx- ', tessedit_pageseg_mode: '6' });
+            }
             const vw = video.videoWidth, vh = video.videoHeight;
-            const sx = Math.floor(vw * 0.04), sy = Math.floor(vh * 0.08);
-            const sw = Math.floor(vw * 0.92), sh = Math.floor(vh * 0.34);
-            ocrCanvas.width = sw; ocrCanvas.height = sh;
-            ocrCtx.drawImage(video, sx, sy, sw, sh, 0, 0, sw, sh);
+            const sx = Math.floor(vw * 0.06), sy = Math.floor(vh * 0.08);
+            const sw = Math.floor(vw * 0.88), sh = Math.floor(vh * 0.32);
+            const outW = Math.min(480, sw);
+            const outH = Math.round(sh * (outW / sw));
+            ocrCanvas.width = outW; ocrCanvas.height = outH;
+            ocrCtx.drawImage(video, sx, sy, sw, sh, 0, 0, outW, outH);
             const { data: { text } } = await w.recognize(ocrCanvas);
             const found = extractCode(text, mode);
             if (found && isRunning) {
@@ -167,9 +174,9 @@ window.ScannerModule = (() => {
             }
           } catch (e) {}
         }
-        if (isRunning) ocrTimer = setTimeout(runOcrLoop, 250);
+        if (isRunning) ocrTimer = setTimeout(runOcrLoop, 100);
       };
-      ocrTimer = setTimeout(runOcrLoop, 200);
+      ocrTimer = setTimeout(runOcrLoop, 80);
     } catch (err) {
       await stopCamera();
       setStatus('Caméra indisponible (' + (err.message || err) + '). Utilisez Photo.', 'error');
@@ -199,5 +206,6 @@ window.ScannerModule = (() => {
     else setStatus('Aucun code-barres ni numéro valide détecté sur la photo.', 'error');
   }
 
+  setTimeout(getOcrWorker, 500);
   return { startCamera, stopCamera, scanFromFile, setStatus };
 })();
