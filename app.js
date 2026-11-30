@@ -58,10 +58,12 @@
       if (inserted) allPersonnes = inserted;
     }
 
-    const personnes = [...new Set([...allPersonnes.map(p => p.nom), ...allItems.map(i => i.personne)].filter(Boolean))];
+    const personnes = [...new Set(allPersonnes.map(p => p.nom).filter(Boolean))];
+    const listP = personnes.length ? personnes : ['Moi'];
     const selP = $('active-personne'), prevP = localStorage.getItem("selected_personne") || selP.value;
-    selP.innerHTML = '<option value="all">👤 Toutes personnes</option>' + personnes.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
-    if ([...selP.options].some(o => o.value === prevP)) selP.value = prevP;
+    selP.innerHTML = listP.map(p => `<option value="${esc(p)}">👤 ${esc(p)}</option>`).join('');
+    selP.value = listP.includes(prevP) ? prevP : listP.at(0);
+    localStorage.setItem("selected_personne", selP.value);
     selP.onchange = () => { localStorage.setItem("selected_personne", selP.value); updateColFilter(); renderItems(); };
 
     const itemPers = $('item-personne');
@@ -483,7 +485,7 @@ function renderPersonnesList(editingNom = null, confirmingDeleteNom = null) {
       const fallback = noms.find(n => n !== nom) || "";
       if (dbId) await sb.from("personnes").delete().eq("id", dbId);
       if (fallback) await sb.from("items").update({ personne: fallback }).eq("personne", nom);
-      if (localStorage.getItem("selected_personne") === nom) localStorage.setItem("selected_personne", "all");
+      if (localStorage.getItem("selected_personne") === nom) localStorage.setItem("selected_personne", fallback || "");
       await loadData();
       renderPersonnesList();
     });
