@@ -43,21 +43,16 @@ window.BDModule = (() => {
     return { titre: t || 'Sans titre', serie, numero };
   }
 
-  async function fetchXmlViaProxy(targetUrl) {
+  async function fetchViaSupabaseProxy(targetUrl) {
     const sbUrl = (window.APP_CONFIG?.SUPABASE_URL || '').replace(/\/$/, '');
     const sbKey = window.APP_CONFIG?.SUPABASE_ANON_KEY || '';
-    if (sbUrl && sbKey) {
-      try {
-        const res = await fetch(sbUrl + '/functions/v1/proxy?url=' + encodeURIComponent(targetUrl), {
-          headers: { 'apikey': sbKey, 'Authorization': 'Bearer ' + sbKey }
-        });
-        if (res.ok) {
-          const txt = await res.text();
-          if (txt && txt.includes('<srw:searchRetrieveResponse')) return txt;
-        }
-      } catch (e) {}
-    }
-    return null;
+    if (!sbUrl || !sbKey) return null;
+    try {
+      const res = await fetch(sbUrl + '/functions/v1/proxy?url=' + encodeURIComponent(targetUrl), {
+        headers: { 'apikey': sbKey, 'Authorization': 'Bearer ' + sbKey }
+      });
+      return res.ok ? await res.text() : null;
+    } catch (e) { return null; }
   }
 
   async function searchBnF(query, isIsbn = false) {
@@ -65,8 +60,8 @@ window.BDModule = (() => {
       const cql = isIsbn ? 'bib.isbn all "' + query + '"' : 'bib.title all "' + query + '" and bib.doctype all "a"';
       const host = ['catalogue', 'bnf', 'fr'].join('.');
       const sru = 'https://' + host + '/api/SRU?version=1.2&operation=searchRetrieve&query=' + encodeURIComponent(cql) + '&recordSchema=dublincore&maximumRecords=5';
-      const xmlText = await fetchXmlViaProxy(sru);
-      if (!xmlText) return [];
+      const xmlText = await fetchViaSupabaseProxy(sru);
+      if (!xmlText || !xmlText.includes('<srw:searchRetrieveResponse')) return [];
       const xml = new DOMParser().parseFromString(xmlText, 'text/xml');
       const recs = Array.from(xml.getElementsByTagNameNS('*', 'dc'));
       return recs.map((dc) => {
@@ -78,7 +73,6 @@ window.BDModule = (() => {
         const p = parseBdTitle(rawT, subT);
         const dateTxt = get('date').join(' ');
         const yearM = dateTxt.match(/(19|20)\d{2}/);
-        const covHost = ['covers', 'openlibrary', 'org'].join('.');
         return {
           source: 'BnF',
           titre: p.titre,
@@ -88,7 +82,7 @@ window.BDModule = (() => {
           editeur: get('publisher').at(0) || '',
           annee: yearM ? yearM.at(0) : '',
           code_barre: isIsbn ? query : '',
-          photo_url: isIsbn ? ('https://' + covHost + '/b/isbn/' + query + '-L.jpg?default=false') : ''
+          photo_url: ''
         };
       });
     } catch (e) { return []; }
@@ -120,7 +114,7 @@ window.BDModule = (() => {
           editeur: info.publisher || '',
           annee: (info.publishedDate || '').slice(0, 4),
           code_barre: isbn13,
-          photo_uro: img.replace('http://', 'https://')
+          photo_url: img.replace('http://', 'https://').replace('&edge=curl', '')
         };
       });
     } catch (e) { return []; }
@@ -137,7 +131,7 @@ window.BDModule = (() => {
             const p = parseBdTitle(b.title, b.subtitle);
             const pub = Array.isArray(b.publishers) && b.publishers.length ? b.publishers.at(0).name : '';
             const auth = Array.isArray(b.authors) ? b.authors.map(a => a.name).join(', ') : '';
-            const cov = b.cover?.large || b.cover?.medium || 'https://covers.openlibrary.org/b/isbn/' + query + '-L.jpg';
+            const cov = b.cover?.large || b.cover?.medium || ('https://covers.openlibrary.org/b/isbn/' + query + '-L.jpg?default=false');
             return [{
               source: 'Open Library',
               titre: p.titre,
@@ -145,7 +139,7 @@ window.BDModule = (() => {
               numero: p.numero,
               auteur_marque: auth,
               editeur: pub,
-              annee: (b.publish_date || '').match(/\d4}/)?.at(0) || '',
+              annee: (b.publish_date || '').match(/\d{4}/)?.at(0) || '',
               code_barre: query,
               photo_url: cov
             }];
@@ -159,7 +153,7 @@ window.BDModule = (() => {
       if (!Array.isArray(data.docs) || !data.docs.length) return [];
       return data.docs.map((doc) => {
         const isbnFound = isIsbn ? query : (Array.isArray(doc.isbn) && doc.isbn.length ? doc.isbn.at(0) : '');
-        const coverUrl = doc.cover_i ? 'https://covers.openlibrary.org/b/id/' + doc.cover_i + '-L.jpg' : (isbnFound ? 'https://covers.openlibrary.org/b/isbn/' + isbnFound + '-L.jpg' : '');
+        const coverUrl = doc.cover_i ? 'https://covers.openlibrary.org/b/id/' + doc.cover_i + '-L.jpg' : (isbnFound ? 'https://covers.openlibrary.org/b/isbn/' + isbnFound + '-L.jpg?default=false' : '');
         const p = parseBdTitle(doc.title);
         return {
           source: 'Open Library',
@@ -170,10 +164,54 @@ window.BDModule = (() => {
           editeur: Array.isArray(doc.publisher) && doc.publisher.length ? doc.publisher.at(0) : '',
           annee: doc.first_publish_year ? String(doc.first_publish_year) : '',
           code_barre: isbnFound,
-          photo_uro: coverUrl
+          photo_url: coverUrl
         };
       });
     } catch (e) { return []; }
+  }
+
+  async function findCoverForItem(item) {
+    if (!item || item.photo_url) return item?.photo_url || '';
+    const qParts = [item.serie, item.titre, item.auteur_marque].filter(Boolean).join(' ');
+    if (qParts) {
+      const gb = await searchGoogleBooks(qParts, false);
+      const withImg = gb.find(x => x.photo_url);
+      if (withImg) return withImg.photo_url;
+    }
+    const clean = cleanIsbn(item.code_barre);
+    if (clean.length === 13 || clean.length === 10) {
+      const isbn13 = clean.length === 10 ? isbn10to13(clean) : clean;
+      const olUrl = 'https://covers.openlibrary.org/b/isbn/' + isbn13 + '-L.jpg?default=false';
+      try {
+        const chk = await fetch(olUrl, { method: 'HEAD' });
+        if (chk.ok) return olUrl;
+      } catch (e) {}
+    }
+    // Recherche couverture BD franco-belge via Babelio (proxy Supabase)
+    const searchQ = clean || qParts;
+    if (searchQ) {
+      const babHost = ['www', 'babelio', 'com'].join('.');
+      const html = await fetchViaSupabaseProxy('https://' + babHost + '/recherche.php?Recherche=' + encodeURIComponent(searchQ));
+      if (html) {
+        const mImg = html.match(/https?:\/\/www\.babelio\.com\/couv\/[A-Za-z0-9_.-]+\.(?:jpg|jpeg|png|webp)/i);
+        if (mImg) return mImg.at(0);
+      }
+    }
+    return '';
+  }
+
+  async function enrichCovers(results) {
+    if (!Array.isArray(results) || !results.length) return results;
+    const existingCover = results.find(r => r.photo_url)?.photo_url || '';
+    if (existingCover) {
+      results.forEach(r => { if (!r.photo_url) r.photo_url = existingCover; });
+      return results;
+    }
+    const found = await findCoverForItem(results.at(0));
+    if (found) {
+      results.forEach(r => { if (!r.photo_url) r.photo_url = found; });
+    }
+    return results;
   }
 
   async function lookupByIsbn(rawCode) {
@@ -184,42 +222,17 @@ window.BDModule = (() => {
     ScannerModule.setStatus('Recherche ISBN ' + isbn13 + '...', 'searching');
     const tasks = [searchBnF(isbn13, true), searchGoogleBooks(isbn13, true), searchOpenLibrary(isbn13, true)];
     if (isbn10) tasks.push(searchBnF(isbn10, true), searchGoogleBooks(isbn10, true));
-    let all = (await Promise.all(tasks)).flat();
-
-    // 2e passe automatique par Titre + Auteur pour récupérer Série / Tome si manquants
-    if (all.length > 0 && (!all.some(x => x.serie) || !all.some(x => x.numero))) {
-      const firstTitle = (all.find(x => x.titre && x.titre !== 'Sans titre') || {}).titre || '';
-      const firstAuthor = ((all.find(x => x.auteur_marque) || {}).auteur_marque || '').split(',').at(0).trim();
-      if (firstTitle) {
-        const extra = await searchGoogleBooks(firstTitle + (firstAuthor ? ' ' + firstAuthor : ''), false);
-        all = [...all, ...extra];
-      }
-    }
-
-    if (all.length > 0) {
-      const merged = {
-        source: all.map(x => x.source).filter((v, i, a) => a.indexOf(v) === i).join(' + '),
-        titre: (all.find(x => x.titre && x.titre !== 'Sans titre') || all.at(0)).titre,
-        serie: (all.find(x => x.serie) || {}).serie || '',
-        numero: (all.find(x => x.numero) || {}).numero || '',
-        auteur_marque: (all.find(x => x.auteur_marque) || {}).auteur_marque || '',
-        editeur: (all.find(x => x.editeur) || {}).editeur || '',
-        annee: (all.find(x => x.annee) || {}).annee || '',
-        code_barre: isbn13,
-        photo_url: (all.find(x => x.source === 'Google Books' && x.photo_url) || all.find(x => x.photo_url) || {}).photo_url || '',
-        notes: (all.find(x => x.notes) || {}).notes || ''
-      };
-      return [merged, ...all];
-    }
-    return [];
+    const settled = await Promise.all(tasks);
+    return await enrichCovers(settled.flat());
   }
 
-  async function lookupByTitle(title) {
-    if (!title.trim()) return [];
-    ScannerModule.setStatus('Recherche "' + title + '"...', 'searching');
-    const [b, g, o] = await Promise.all([searchBnF(title, false), searchGoogleBooks(title, false), searchOpenLibrary(title, false)]);
-    return [...b, ...g, ...o];
+  async function lookupByTitle(query) {
+    const q = String(query || '').trim();
+    if (!q) return [];
+    ScannerModule.setStatus('Recherche BD "' + q + '"...', 'searching');
+    const [bnf, gb, ol] = await Promise.all([searchBnF(q, false), searchGoogleBooks(q, false), searchOpenLibrary(q, false)]);
+    return await enrichCovers([...bnf, ...gb, ...ol]);
   }
 
-  return { lookupByIsbn, lookupByTitle, cleanIsbn };
+  return { cleanIsbn, lookupByIsbn, lookupByTitle };
 })();
