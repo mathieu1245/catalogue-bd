@@ -203,9 +203,56 @@
   });
 
   $('item-categorie').addEventListener('change', adaptForm); if ($('item-serie-dakar')) $('item-serie-dakar').addEventListener('change', (e) => { $('item-serie').value = e.target.value; adaptForm(); });
-  function adaptForm(){const cat=$('item-categorie').value,m=CATS[cat]||CATS.bd,isLego=cat==='lego',isSanton=cat==='santon',isDakar=cat==='paris-dakar',subDakar=isDakar?($('item-serie-dakar')?.value||$('item-serie')?.value||''):'',dm=isDakar?DAKAR_SUBCATS[subDakar]:null,isDakarBook=isDakar&&subDakar==='Livres/Revue',isDakarVeh=isDakar&&['Camion','Voiture','Décalcomanie','Projet en cours'].includes(subDakar),isDakarObj=isDakar&&subDakar==='Objets',isDakarEng=isDakar&&subDakar==='Liste des engagés',hasPhotoBtn=isDakarVeh||isDakarObj||isDakarEng;if($('label-titre'))$('label-titre').textContent=dm?.titre||'Titre / Nom *';$('label-numero').textContent=dm?.num||m.num;$('label-auteur').textContent=dm?.author||m.author;$('label-editeur').textContent=dm?.editor||m.editor;$('label-ref').textContent=dm?.ref||m.ref;if($('label-annee'))$('label-annee').textContent=dm?.annee||'Année';if($('label-serie'))$('label-serie').textContent=isDakar?'Sous-catégorie':'Série / Thème';if($('item-serie'))$('item-serie').style.display=isDakar?'none':'block';if($('item-serie-dakar')){$('item-serie-dakar').style.display=isDakar?'block':'none';if(isDakar)$('item-serie-dakar').value=$('item-serie').value||''}if($('btn-find-dakar-photo')){$('btn-find-dakar-photo').style.display=hasPhotoBtn?'block':'none';$('btn-find-dakar-photo').textContent=isDakarEng?'🔍 Trouver le logo de l’année':'🔍 Trouver une photo correspondante'}if(!hasPhotoBtn&&$('dakar-photo-results'))$('dakar-photo-results').innerHTML='';const isScan=cat==='bd'||cat==='lego'||cat==='santon'||isDakarBook;if(!isScan)ScannerModule.stopCamera();$('scanner-box').style.display=isScan?'block':'none';$('web-link-box').style.display=(isScan||hasPhotoBtn)?'none':'block';const srGrp=$('item-serie')?.closest('.form-group'),nmGrp=$('item-numero')?.closest('.form-group'),auGrp=$('item-auteur')?.closest('.form-group'),edGrp=$('item-editeur')?.closest('.form-group'),rfGrp=$('item-code-barre')?.closest('.form-group'),ntGrp=$('item-notes')?.closest('.form-group'),anGrp=$('item-annee')?.closest('.form-group');if(srGrp)srGrp.style.display='block';if(nmGrp)nmGrp.style.display=(isSanton||isDakarObj||isDakarEng)?'none':'block';if(auGrp)auGrp.style.display=hasPhotoBtn?'none':'block';if(edGrp)edGrp.style.display=(isLego||isSanton||isDakarEng)?'none':'block';if(rfGrp)rfGrp.style.display=hasPhotoBtn?'none':'block';if(ntGrp)ntGrp.style.display=isLego?'none':'block';if(anGrp)anGrp.style.display=isSanton?'none':'block';$('api-query-input').placeholder=(cat==='bd'||isDakarBook)?'ISBN ou titre du livre / revue...':(cat==='santon'?'Réf. Escoffier (ex: 7131) ou nom (Augustin)...':'N° set LEGO (ex: 75192)...')}
+  function adaptForm(){const cat=$('item-categorie').value,m=CATS[cat]||CATS.bd,isLego=cat==='lego',isSanton=cat==='santon',isDakar=cat==='paris-dakar',subDakar=isDakar?($('item-serie-dakar')?.value||$('item-serie')?.value||''):'',dm=isDakar?DAKAR_SUBCATS[subDakar]:null,isDakarBook=isDakar&&subDakar==='Livres/Revue',isDakarVeh=isDakar&&['Camion','Voiture','Décalcomanie','Projet en cours'].includes(subDakar),isDakarObj=isDakar&&subDakar==='Objets',isDakarEng=isDakar&&subDakar==='Liste des engagés',hasPhotoBtn=isDakarVeh||isDakarObj||isDakarEng;if($('label-titre'))$('label-titre').textContent=dm?.titre||'Titre / Nom *';$('label-numero').textContent=dm?.num||m.num;$('label-auteur').textContent=dm?.author||m.author;$('label-editeur').textContent=dm?.editor||m.editor;$('label-ref').textContent=dm?.ref||m.ref;if($('label-annee'))$('label-annee').textContent=dm?.annee||'Année';if($('label-serie'))$('label-serie').textContent=isDakar?'Sous-catégorie':'Série / Thème';if($('item-serie'))$('item-serie').style.display=isDakar?'none':'block';if($('item-serie-dakar')){$('item-serie-dakar').style.display=isDakar?'block':'none';if(isDakar)$('item-serie-dakar').value=$('item-serie').value||''}if($('btn-find-dakar-photo')){$('btn-find-dakar-photo').style.display=hasPhotoBtn?'block':'none';$('btn-find-dakar-photo').textContent=isDakarEng?'🏜️ Générer le logo Touareg + Année':'🔍 Trouver une photo correspondante'}if(!hasPhotoBtn&&$('dakar-photo-results'))$('dakar-photo-results').innerHTML='';const isScan=cat==='bd'||cat==='lego'||cat==='santon'||isDakarBook;if(!isScan)ScannerModule.stopCamera();$('scanner-box').style.display=isScan?'block':'none';$('web-link-box').style.display=(isScan||hasPhotoBtn)?'none':'block';const srGrp=$('item-serie')?.closest('.form-group'),nmGrp=$('item-numero')?.closest('.form-group'),auGrp=$('item-auteur')?.closest('.form-group'),edGrp=$('item-editeur')?.closest('.form-group'),rfGrp=$('item-code-barre')?.closest('.form-group'),ntGrp=$('item-notes')?.closest('.form-group'),anGrp=$('item-annee')?.closest('.form-group');if(srGrp)srGrp.style.display='block';if(nmGrp)nmGrp.style.display=(isSanton||isDakarObj||isDakarEng)?'none':'block';if(auGrp)auGrp.style.display=hasPhotoBtn?'none':'block';if(edGrp)edGrp.style.display=(isLego||isSanton||isDakarEng)?'none':'block';if(rfGrp)rfGrp.style.display=hasPhotoBtn?'none':'block';if(ntGrp)ntGrp.style.display=isLego?'none':'block';if(anGrp)anGrp.style.display=isSanton?'none':'block';$('api-query-input').placeholder=(cat==='bd'||isDakarBook)?'ISBN ou titre du livre / revue...':(cat==='santon'?'Réf. Escoffier (ex: 7131) ou nom (Augustin)...':'N° set LEGO (ex: 75192)...')}
 
-  async function findDakarVisual(autoPick=false){const sub=$('item-serie').value.trim(),an=$('item-annee').value.trim(),ed=$('item-editeur').value.trim(),ti=$('item-titre').value.trim(),nu=$('item-numero').value.trim();let q="";if(sub==="Liste des engagés"){if(!an){if(!autoPick)alert("Renseignez l’année pour trouver le logo.");return}q="Logo Paris Dakar "+an}else if(sub==="Objets"){if(!ti&&!ed){if(!autoPick)alert("Renseignez le nom ou la nature de l’objet.");return}q=["Paris Dakar",ti,ed,an].filter(Boolean).join(" ")}else{if(!ed&&!ti){if(!autoPick)alert("Renseignez au moins la marque ou le modèle.");return}q=["Paris Dakar",sub,ed,ti,an,nu?"#"+nu:""].filter(Boolean).join(" ")}const b=$('dakar-photo-results');b.innerHTML="<small style='grid-column:1/-1;color:#636366;'>🔍 Recherche...</small>";const imgs=await WebScraperModule.searchDakarPhotos(q);if(!imgs.length){b.innerHTML="<small style='grid-column:1/-1;color:#ff3b30;'>Aucune photo trouvée.</small>";return}b.innerHTML=imgs.map(u=>`<img src="${esc(u)}" style="width:100%;height:78px;object-fit:cover;border-radius:8px;cursor:pointer;border:2px solid transparent;" onerror="this.remove()">`).join("");b.querySelectorAll("img").forEach(im=>im.addEventListener("click",()=>{$('item-photo-url').value=im.src;const p=$('item-photo-preview');p.src=im.src;p.style.display="block";b.querySelectorAll("img").forEach(x=>x.style.borderColor="transparent");im.style.borderColor="#007aff"}));if(autoPick&&b.querySelector("img"))b.querySelector("img").click()}if($('btn-find-dakar-photo'))$('btn-find-dakar-photo').addEventListener('click',()=>findDakarVisual(false));if($('item-annee'))$('item-annee').addEventListener('change',()=>{if($('item-categorie').value==='paris-dakar'&&$('item-serie').value==='Liste des engagés')findDakarVisual(true)});
+    function makeDakarTouaregLogo(year) {
+    const c = document.createElement("canvas");
+    c.width = 400; c.height = 400;
+    const ctx = c.getContext("2d");
+    const bg = ctx.createLinearGradient(0, 0, 0, 400);
+    bg.addColorStop(0, "#1c1917");
+    bg.addColorStop(1, "#292524");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 400, 400);
+    ctx.strokeStyle = "#d97706";
+    ctx.lineWidth = 8;
+    ctx.strokeRect(18, 18, 364, 364);
+    ctx.fillStyle = "#f59e0b";
+    ctx.beginPath();
+    ctx.moveTo(135, 130);
+    ctx.quadraticCurveTo(200, 55, 265, 130);
+    ctx.quadraticCurveTo(285, 165, 275, 235);
+    ctx.lineTo(245, 225);
+    ctx.quadraticCurveTo(240, 165, 200, 160);
+    ctx.quadraticCurveTo(160, 165, 155, 225);
+    ctx.lineTo(125, 235);
+    ctx.quadraticCurveTo(115, 165, 135, 130);
+    ctx.fill();
+    ctx.fillStyle = "#1c1917";
+    ctx.fillRect(162, 132, 76, 18);
+    ctx.fillStyle = "#fef3c7";
+    ctx.beginPath();
+    ctx.arc(182, 141, 4.5, 0, Math.PI * 2);
+    ctx.arc(218, 141, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#d97706";
+    ctx.beginPath();
+    ctx.moveTo(155, 155);
+    ctx.quadraticCurveTo(200, 175, 245, 155);
+    ctx.lineTo(255, 240);
+    ctx.quadraticCurveTo(200, 260, 145, 240);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#fbbf24";
+    ctx.font = "bold 24px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("PARIS - DAKAR", 200, 295);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "900 54px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(String(year || ""), 200, 355);
+    return c.toDataURL("image/png");
+  }
+  async function findDakarVisual(autoPick=false){const sub=$('item-serie').value.trim(),an=$('item-annee').value.trim(),ed=$('item-editeur').value.trim(),ti=$('item-titre').value.trim(),nu=$('item-numero').value.trim();let q="";if(sub==="Liste des engagés"){if(!an){if(!autoPick)alert("Renseignez l’année pour générer le logo.");return}const dataUrl=makeDakarTouaregLogo(an);$('item-photo-url').value=dataUrl;const p=$('item-photo-preview');p.src=dataUrl;p.style.display="block";$('dakar-photo-results').innerHTML="";return}else if(sub==="Objets"){if(!ti&&!ed){if(!autoPick)alert("Renseignez le nom ou la nature de l’objet.");return}q=["Paris Dakar",ti,ed,an].filter(Boolean).join(" ")}else{if(!ed&&!ti){if(!autoPick)alert("Renseignez au moins la marque ou le modèle.");return}q=["Paris Dakar",sub,ed,ti,an,nu?"#"+nu:""].filter(Boolean).join(" ")}const b=$('dakar-photo-results');b.innerHTML="<small style='grid-column:1/-1;color:#636366;'>🔍 Recherche...</small>";const imgs=await WebScraperModule.searchDakarPhotos(q);if(!imgs.length){b.innerHTML="<small style='grid-column:1/-1;color:#ff3b30;'>Aucune photo trouvée.</small>";return}b.innerHTML=imgs.map(u=>`<img src="${esc(u)}" style="width:100%;height:78px;object-fit:cover;border-radius:8px;cursor:pointer;border:2px solid transparent;" onerror="this.remove()">`).join("");b.querySelectorAll("img").forEach(im=>im.addEventListener("click",()=>{$('item-photo-url').value=im.src;const p=$('item-photo-preview');p.src=im.src;p.style.display="block";b.querySelectorAll("img").forEach(x=>x.style.borderColor="transparent");im.style.borderColor="#007aff"}));if(autoPick&&b.querySelector("img"))b.querySelector("img").click()}if($('btn-find-dakar-photo'))$('btn-find-dakar-photo').addEventListener('click',()=>findDakarVisual(false));if($('item-annee'))$('item-annee').addEventListener('change',()=>{if($('item-categorie').value==='paris-dakar'&&$('item-serie').value==='Liste des engagés')findDakarVisual(true)});
   $('btn-fetch-url').addEventListener('click', async () => {
     const res = await WebScraperModule.extractFromUrl($('web-url-input').value.trim());
     if (res) fillForm(res);
