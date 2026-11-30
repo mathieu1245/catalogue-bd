@@ -328,18 +328,22 @@ window.BDModule = (() => {
     const q = String(query || '').trim();
     if (!q) return null;
 
-    // 1. Recherche directe Cultura par EAN (JSON-LD complet avec couverture haute définition)
+    // 1. Couverture officielle par EAN via AbeBooks (://abebooks.com)
     if (/^\d{13}$/.test(fallbackIsbn)) {
-      const cultHost = ['www', 'cultura', 'com'].join('.');
-      const cHtml = await fetchViaSupabaseProxy('https://' + cultHost + '/catalogsearch/result/?q=' + fallbackIsbn);
-      if (cHtml) {
-        const mProd = cHtml.match(/href="(https?:\/\/www\.cultura\.com\/p-[^"]+)"/i) || cHtml.match(/href="(\/p-[^"]+)"/i);
-        if (mProd) {
-          const pUrl = mProd.at(1).startsWith('http') ? mProd.at(1) : ('https://' + cultHost + mProd.at(1));
-          const pHtml = await fetchViaSupabaseProxy(pUrl);
-          const meta = extractWebBookMeta(pHtml, fallbackIsbn);
-          if (meta && (meta.titre || meta.photo_url)) return meta;
-        }
+      const abeHost = ['pictures', 'abebooks', 'com'].join('.');
+      for (const suffix of ['-fr-300.jpg', '-us-300.jpg']) {
+        const imgUrl = 'https://' + abeHost + '/isbn/' + fallbackIsbn + suffix;
+        try {
+          const ok = await new Promise((resolve) => {
+            const im = new Image();
+            im.onload = () => resolve(im.naturalWidth > 40);
+            im.onerror = () => resolve(false);
+            im.src = imgUrl;
+          });
+          if (ok) {
+            return { source: 'AbeBooks', titre: '', serie: '', numero: '', auteur_marque: '', editeur: '', annee: '', code_barre: fallbackIsbn, photo_url: imgUrl, notes: '' };
+          }
+        } catch (e) {}
       }
     }
 
