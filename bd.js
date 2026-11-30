@@ -209,7 +209,7 @@ window.BDModule = (() => {
             const p = parseBdTitle(b.title, b.subtitle);
             const pub = Array.isArray(b.publishers) && b.publishers.length ? b.publishers.at(0).name : '';
             const auth = Array.isArray(b.authors) ? b.authors.map(a => a.name).join(', ') : '';
-            const cov = b.cover?.large || b.cover?.medium || ('https://covers.openlibrary.org/b/isbn/' + query + '-L.jpg?default=false');
+            const cov = b.cover?.large || b.cover?.medium;
             return [{
               source: 'Open Library',
               titre: p.titre,
@@ -231,7 +231,7 @@ window.BDModule = (() => {
       if (!Array.isArray(data.docs) || !data.docs.length) return [];
       return data.docs.map((doc) => {
         const isbnFound = isIsbn ? query : (Array.isArray(doc.isbn) && doc.isbn.length ? doc.isbn.at(0) : '');
-        const coverUrl = doc.cover_i ? 'https://covers.openlibrary.org/b/id/' + doc.cover_i + '-L.jpg' : (isbnFound ? 'https://covers.openlibrary.org/b/isbn/' + isbnFound + '-L.jpg?default=false' : '');
+        const coverUrl = doc.cover_i ? 'https://covers.openlibrary.org/b/id/' + doc.cover_i + '-L.jpg' : '';
         const p = parseBdTitle(doc.title);
         return {
           source: 'Open Library',
