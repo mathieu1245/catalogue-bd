@@ -46,9 +46,20 @@
           <option value="santon">🏺 Santons</option>
           <option value="vehicule">🚗 Véhicules</option>
         </select>
-        
+        <select id="filter-serie">
+          <option value="all">📂 Toutes séries / thèmes</option>
+        </select>
       </div>
-      <div class="filters-row"><button type="button" id="btn-manage-personnes" class="btn-manage" style="width:100%;">Gérer les personnes</button></div>
+      <div class="filters-grid" style="margin-top:8px;">
+        <select id="filter-sort">
+          <option value="serie_num">↕️ Tri : Série (A→Z) &amp; N°</option>
+          <option value="recent">🕒 Tri : Plus récents</option>
+          <option value="titre">🔤 Tri : Titre / Nom (A→Z)</option>
+          <option value="annee">📅 Tri : Année</option>
+        </select>
+        <button type="button" id="btn-manage-personnes" class="btn-manage" style="margin:0;">Gérer les personnes</button>
+      </div>
+      
     </header>
     <div class="search-bar"><input type="search" id="search-input" placeholder="🔍 Rechercher titre, set, auteur, santonnier, réf..."></div>
     <main id="items-container" class="content"></main>
@@ -136,6 +147,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@ericblade/quagga2@1.8.4/dist/quagga.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/umd/zxing-browser.min.js"></script>
-  <script src="scanner.js?v=1796033439"></script><script src="bd.js?v=1796033439"></script><script src="lego.js?v=1796033439"></script><script src="web-scraper.js?v=1796033439"></script><script src="app.js?v=1796033439"></script>
+  <script src="scanner.js?v=1796036497"></script><script src="bd.js?v=1796036497"></script><script src="lego.js?v=1796036497"></script><script src="web-scraper.js?v=1796036497"></script><script src="app.js?v=1796036497"></script>
 </body>
 </html>
