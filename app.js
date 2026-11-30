@@ -211,7 +211,7 @@
     const isScan = (cat === 'bd' || cat === 'lego' || cat === 'santon');
     if (!isScan) ScannerModule.stopCamera();
     $('scanner-box').style.display = isScan ? 'block' : 'none';
-    $('web-link-box').style.display = isScan ? 'none' : 'block';
+    $('web-link-box').style.display = (isScan || isDakarVeh) ? 'none' : 'block';
     const isLego = (cat === 'lego');
     const isSanton = (cat === 'santon'); const isDakar = (cat === 'paris-dakar'); if ($('label-serie')) $('label-serie').textContent = isDakar ? 'Sous-catégorie' : 'Série / Thème'; if ($('item-serie')) $('item-serie').style.display = isDakar ? 'none' : 'block'; if ($('item-serie-dakar')) { $('item-serie-dakar').style.display = isDakar ? 'block' : 'none'; if (isDakar) $('item-serie-dakar').value = $('item-serie').value || ''; }
     const srGrp = $('item-serie')?.closest('.form-group');
@@ -221,13 +221,14 @@
     const anGrp = $('item-annee')?.closest('.form-group');
     if (srGrp) srGrp.style.display = 'block';
     if (nmGrp) nmGrp.style.display = isSanton ? 'none' : 'block';
-    if (edGrp) edGrp.style.display = (isLego || isSanton) ? 'none' : 'block';
+    const auGrp=$('item-auteur')?.closest('.form-group'),rfGrp=$('item-code-barre')?.closest('.form-group');if(auGrp)auGrp.style.display=isDakarVeh?'none':'block';if(rfGrp)rfGrp.style.display=isDakarVeh?'none':'block';if (edGrp) edGrp.style.display = (isLego || isSanton) ? 'none' : 'block';
     if (ntGrp) ntGrp.style.display = isLego ? 'none' : 'block';
     if (anGrp) anGrp.style.display = isSanton ? 'none' : 'block';
     $('api-query-input').placeholder = cat === 'bd' ? 'ISBN ou titre de BD...' : (cat === 'santon' ? 'Réf. Escoffier (ex: 7131) ou nom (Augustin)...' : 'N° set LEGO (ex: 75192)...');
     
   }
 
+  if($('btn-find-dakar-photo'))$('btn-find-dakar-photo').addEventListener('click',async()=>{const q=["Paris Dakar",$('item-serie').value.trim(),$('item-editeur').value.trim(),$('item-titre').value.trim(),$('item-annee').value.trim(),$('item-numero').value.trim()?"#"+$('item-numero').value.trim():""].filter(Boolean).join(" ");if(!$('item-editeur').value.trim()&&!$('item-titre').value.trim()){alert("Renseignez au moins la marque ou le modèle.");return}const b=$('dakar-photo-results');b.innerHTML="<small style='grid-column:1/-1;color:#636366;'>🔍 Recherche...</small>";const imgs=await WebScraperModule.searchDakarPhotos(q);if(!imgs.length){b.innerHTML="<small style='grid-column:1/-1;color:#ff3b30;'>Aucune photo trouvée.</small>";return}b.innerHTML=imgs.map(u=>`<img src="${esc(u)}" style="width:100%;height:78px;object-fit:cover;border-radius:8px;cursor:pointer;border:2px solid transparent;" onerror="this.remove()">`).join("");b.querySelectorAll("img").forEach(im=>im.addEventListener("click",()=>{$('item-photo-url').value=im.src;const p=$('item-photo-preview');p.src=im.src;p.style.display="block";b.querySelectorAll("img").forEach(x=>x.style.borderColor="transparent");im.style.borderColor="#007aff"}))});
   $('btn-fetch-url').addEventListener('click', async () => {
     const res = await WebScraperModule.extractFromUrl($('web-url-input').value.trim());
     if (res) fillForm(res);
