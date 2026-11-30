@@ -35,10 +35,17 @@ window.ScannerModule = (() => {
     return (sum + last) % 11 === 0;
   }
 
+  function isValidUpc12(code) {
+    if (!/^\d{12}$/.test(code)) return false;
+    let sum = 0;
+    for (let i = 0; i < 11; i++) sum += Number(code.charAt(i)) * (i % 2 === 0 ? 3 : 1);
+    return ((10 - (sum % 10)) % 10) === Number(code.charAt(11));
+  }
+
   function isValidBarcode(code, mode) {
     const c = String(code || '').trim();
     if (mode === 'bd') return isValidEan13(c);
-    if (mode === 'lego') return (/^570201\d{7}$/.test(c) && isValidEan13(c)) || /^673419\d{6}$/.test(c);
+    if (mode === 'lego') return isValidEan13(c) || isValidUpc12(c);
     return /^\d{12,13}$/.test(c);
   }
 

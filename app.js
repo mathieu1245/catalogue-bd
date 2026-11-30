@@ -139,6 +139,9 @@
     if (!isScan) ScannerModule.stopCamera();
     $('scanner-box').style.display = isScan ? 'block' : 'none';
     $('web-link-box').style.display = isScan ? 'none' : 'block';
+    const isLego = (cat === 'lego');
+    if ($('item-editeur')?.parentElement) $('item-editeur').parentElement.style.display = isLego ? 'none' : 'block';
+    if ($('item-notes')?.parentElement) $('item-notes').parentElement.style.display = isLego ? 'none' : 'block';
     $('api-query-input').placeholder = cat === 'bd' ? 'ISBN ou titre de BD...' : 'N° set LEGO (ex: 75192) ou EAN...';
     
   }
