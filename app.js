@@ -10,7 +10,7 @@
     bd: { icon: '📚', label: 'BD', num: 'Tome', author: 'Auteur(s)', editor: 'Éditeur', ref: 'ISBN / Code-barres' },
     lego: { icon: '🧱', label: 'LEGO', num: 'N° de set', author: 'Nombre de pièces', editor: 'Marque', ref: 'Code-barres EAN' },
     santon: { icon: '🏺', label: 'Santon', num: 'Taille', author: 'Santonnier', editor: 'Finition', ref: 'Référence' },
-    vehicule: { icon: '🚗', label: 'Véhicule', num: 'Échelle', author: 'Fabricant', editor: 'Marque', ref: 'Référence' }
+    vehicule: { icon: '🚗', label: 'Véhicule', num: 'Échelle', author: 'Fabricant', editor: 'Marque', ref: 'Référence' },
     paris-dakar: { icon: '🏜️', label: 'Paris-Dakar', num: 'Échelle / N°', author: 'Fabricant / Auteur', editor: 'Marque / Éditeur', ref: 'Référence / ISBN' }
   };
 
