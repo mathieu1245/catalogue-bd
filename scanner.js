@@ -45,7 +45,7 @@ window.ScannerModule = (() => {
   function isValidBarcode(code, mode) {
     const c = String(code || '').trim();
     if (mode === 'bd') return isValidEan13(c);
-    if (mode === 'lego') return isValidEan13(c) || isValidUpc12(c);
+    if (mode === 'lego') return (/^570201\d{7}$/.test(c) && isValidEan13(c)) || (/^673419\d{6}$/.test(c) && isValidUpc12(c));
     return /^\d{12,13}$/.test(c);
   }
 

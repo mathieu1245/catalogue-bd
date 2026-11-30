@@ -72,18 +72,6 @@ window.LegoModule = (() => {
   }
 
   async function resolveSetNumberFromBarcode(ean) {
-    // 1. API publique UPCitemdb (JSON sans blocage Cloudflare)
-    try {
-      const uHost = ['api', 'upcitemdb', 'com'].join('.');
-      const rUpc = await fetch('https://' + uHost + '/prod/trial/lookup?upc=' + encodeURIComponent(ean));
-      if (rUpc.ok) {
-        const j = await rUpc.json();
-        const title = j?.items?.at(0)?.title || '';
-        const mNum = title.match(/\b(\d{4,6})\b/);
-        if (mNum) return mNum.at(1);
-      }
-    } catch (e) {}
-    // 2. Recherche directe sur Brickset via proxy Supabase
     const host = ['brickset', 'com'].join('.');
     const h1 = await fetchViaSupabaseProxy('https://' + host + '/sets?query=' + encodeURIComponent(ean));
     if (h1) {
