@@ -85,6 +85,7 @@ window.BDModule = (() => {
       if (!xmlText || !xmlText.includes('<srw:searchRetrieveResponse')) return [];
       const xml = new DOMParser().parseFromString(xmlText, 'text/xml');
       const records = Array.from(xml.getElementsByTagNameNS('*', 'record')).filter(r => r.getElementsByTagNameNS('*', 'datafield').length > 0);
+      const cleanU = (str) => String(str || '').replace(/[\u0088\u0089\u0098\u009c\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim();
 
       return records.map((rec) => {
         const fields = Array.from(rec.getElementsByTagNameNS('*', 'datafield'));
@@ -92,24 +93,34 @@ window.BDModule = (() => {
           .filter(f => f.getAttribute('tag') === tag)
           .flatMap(f => Array.from(f.getElementsByTagNameNS('*', 'subfield')))
           .filter(sf => sf.getAttribute('code') === code)
-          .map(sf => sf.textContent.trim())
+          .map(sf => cleanU(sf.textContent))
           .filter(Boolean);
 
-        const rawTitle = getSub('200', 'a').at(0) || '';
-        const subTitle = getSub('200', 'e').at(0) || '';
-        const serie461 = getSub('461', 't').at(0) || getSub('225', 'a').at(0) || '';
-        const num461 = (getSub('461', 'v').at(0) || getSub('225', 'v').at(0) || '').replace(/[^0-9]/g, '');
+        const a200 = getSub('200', 'a').at(0) || '';
+        const e200 = getSub('200', 'e').at(0) || '';
+        const h200 = getSub('200', 'h').at(0) || '';
+        const i200 = getSub('200', 'i').at(0) || '';
 
-        const p = parseBdTitle(rawTitle, serie461 || subTitle);
-        const titre = p.titre;
-        const serie = serie461 || p.serie;
-        const numero = num461 || p.numero;
+        const serieLink = getSub('461', 't').at(0) || getSub('410', 't').at(0) || getSub('225', 'a').at(0) || '';
+        const numLink = (getSub('461', 'v').at(0) || getSub('410', 'v').at(0) || getSub('225', 'v').at(0) || '').replace(/[^0-9]/g, '');
+
+        let titre = '', serie = '', numero = '';
+        if (i200) {
+          serie = serieLink || a200;
+          titre = i200;
+          numero = numLink || h200.replace(/[^0-9]/g, '');
+        } else {
+          const p = parseBdTitle(a200, serieLink || e200);
+          titre = p.titre;
+          serie = serieLink || p.serie;
+          numero = numLink || h200.replace(/[^0-9]/g, '') || p.numero;
+        }
 
         const authors = ['700', '701', '702'].flatMap(tag =>
           fields.filter(f => f.getAttribute('tag') === tag).map(f => {
             const sfs = Array.from(f.getElementsByTagNameNS('*', 'subfield'));
-            const nom = sfs.find(x => x.getAttribute('code') === 'a')?.textContent.trim() || '';
-            const prenom = sfs.find(x => x.getAttribute('code') === 'b')?.textContent.trim() || '';
+            const nom = cleanU(sfs.find(x => x.getAttribute('code') === 'a')?.textContent || '');
+            const prenom = cleanU(sfs.find(x => x.getAttribute('code') === 'b')?.textContent || '');
             return [prenom, nom].filter(Boolean).join(' ').replace(/\s*\([^)]*\)/g, '').trim();
           })
         ).filter(Boolean);
@@ -121,14 +132,14 @@ window.BDModule = (() => {
 
         return {
           source: 'BnF',
-          titre: titre || 'Sans titre',
-          serie,
+          titre: cleanU(titre) || 'Sans titre',
+          serie: cleanU(serie),
           numero,
           auteur_marque: [...new Set(authors)].join(', '),
-          editeur,
+          editeur: cleanU(editeur),
           annee: yearM ? yearM.at(0) : '',
           code_barre: isIsbn ? query : '',
-          notes: resume,
+          notes: cleanU(resume),
           photo_url: ''
         };
       });
