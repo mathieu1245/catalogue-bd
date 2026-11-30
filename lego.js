@@ -72,18 +72,6 @@ window.LegoModule = (() => {
   }
 
   async function resolveSetNumberFromBarcode(ean) {
-    // 1. Open Products Facts (base ouverte EAN sans blocage CORS)
-    try {
-      const opfHost = ['world', 'openproductsfacts', 'org'].join('.');
-      const rOpf = await fetch('https://' + opfHost + '/api/v2/product/' + encodeURIComponent(ean) + '.json');
-      if (rOpf.ok) {
-        const j = await rOpf.json();
-        const pName = j?.product?.product_name || j?.product?.generic_name || '';
-        const mNum = pName.match(/\b(\d{4,6})\b/);
-        if (mNum) return mNum.at(1);
-      }
-    } catch (e) {}
-    // 2. Recherche sur Brickset via proxy Supabase
     const host = ['brickset', 'com'].join('.');
     const h1 = await fetchViaSupabaseProxy('https://' + host + '/sets?query=' + encodeURIComponent(ean));
     if (h1) {
