@@ -173,7 +173,7 @@ window.ScannerModule = (() => {
                 src: dataUrl,
                 numOfWorkers: 0,
                 locate: true,
-                locator: { patchSize: 'small', halfSample: false },
+                locator: { patchSize: 'medium', halfSample: true },
                 inputStream: { size: targetW },
                 decoder: { readers: ['ean_reader', 'upc_reader'] }
               }, async (result) => {
