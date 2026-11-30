@@ -80,34 +80,55 @@ window.BDModule = (() => {
     try {
       const cql = isIsbn ? 'bib.isbn all "' + query + '"' : 'bib.title all "' + query + '" and bib.doctype all "a"';
       const host = ['catalogue', 'bnf', 'fr'].join('.');
-      const sru = 'https://' + host + '/api/SRU?version=1.2&operation=searchRetrieve&query=' + encodeURIComponent(cql) + '&recordSchema=dublincore&maximumRecords=5';
+      const sru = 'https://' + host + '/api/SRU?version=1.2&operation=searchRetrieve&query=' + encodeURIComponent(cql) + '&recordSchema=unimarcXchange&maximumRecords=5';
       const xmlText = await fetchViaSupabaseProxy(sru);
       if (!xmlText || !xmlText.includes('<srw:searchRetrieveResponse')) return [];
       const xml = new DOMParser().parseFromString(xmlText, 'text/xml');
-      const recs = Array.from(xml.getElementsByTagNameNS('*', 'dc'));
-      return recs.map((dc) => {
-        const get = (n) => Array.from(dc.getElementsByTagNameNS('*', n)).map(e => e.textContent.trim()).filter(Boolean);
-        const titles = get('title');
-        const rels = get('relation');
-        const descs = get('description');
-        const rawT = (titles.at(0) || '').split(' / ').at(0);
-        const subT = titles.at(1) || rels.at(0) || '';
-        const p = parseBdTitle(rawT, subT);
-        const dateTxt = get('date').join(' ');
-        const yearM = dateTxt.match(/(19|20)\d{2}/);
-        const creators = get('creator')
-          .map(c => c.replace(/\s*\([^)]*\)/g, '').replace(/\.\s*Auteur.*$/i, '').replace(/\.$/, '').trim())
+      const records = Array.from(xml.getElementsByTagNameNS('*', 'record')).filter(r => r.getElementsByTagNameNS('*', 'datafield').length > 0);
+
+      return records.map((rec) => {
+        const fields = Array.from(rec.getElementsByTagNameNS('*', 'datafield'));
+        const getSub = (tag, code) => fields
+          .filter(f => f.getAttribute('tag') === tag)
+          .flatMap(f => Array.from(f.getElementsByTagNameNS('*', 'subfield')))
+          .filter(sf => sf.getAttribute('code') === code)
+          .map(sf => sf.textContent.trim())
           .filter(Boolean);
+
+        const rawTitle = getSub('200', 'a').at(0) || '';
+        const subTitle = getSub('200', 'e').at(0) || '';
+        const serie461 = getSub('461', 't').at(0) || getSub('225', 'a').at(0) || '';
+        const num461 = (getSub('461', 'v').at(0) || getSub('225', 'v').at(0) || '').replace(/[^0-9]/g, '');
+
+        const p = parseBdTitle(rawTitle, serie461 || subTitle);
+        const titre = p.titre;
+        const serie = serie461 || p.serie;
+        const numero = num461 || p.numero;
+
+        const authors = ['700', '701', '702'].flatMap(tag =>
+          fields.filter(f => f.getAttribute('tag') === tag).map(f => {
+            const sfs = Array.from(f.getElementsByTagNameNS('*', 'subfield'));
+            const nom = sfs.find(x => x.getAttribute('code') === 'a')?.textContent.trim() || '';
+            const prenom = sfs.find(x => x.getAttribute('code') === 'b')?.textContent.trim() || '';
+            return [prenom, nom].filter(Boolean).join(' ').replace(/\s*\([^)]*\)/g, '').trim();
+          })
+        ).filter(Boolean);
+
+        const editeur = getSub('214', 'c').at(0) || getSub('210', 'c').at(0) || '';
+        const dateRaw = getSub('214', 'd').at(0) || getSub('210', 'd').at(0) || '';
+        const yearM = dateRaw.match(/(19|20)\d{2}/);
+        const resume = getSub('330', 'a').join(' ').slice(0, 400);
+
         return {
           source: 'BnF',
-          titre: p.titre,
-          serie: p.serie,
-          numero: p.numero,
-          auteur_marque: [...new Set(creators)].join(', '),
-          editeur: get('publisher').at(0) || '',
+          titre: titre || 'Sans titre',
+          serie,
+          numero,
+          auteur_marque: [...new Set(authors)].join(', '),
+          editeur,
           annee: yearM ? yearM.at(0) : '',
           code_barre: isIsbn ? query : '',
-          notes: descs.join(' ').slice(0, 400),
+          notes: resume,
           photo_url: ''
         };
       });
