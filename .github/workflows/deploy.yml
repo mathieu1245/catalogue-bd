@@ -6,19 +6,10 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: "pages"
-  cancel-in-progress: false
+  contents: write
 
 jobs:
   deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -33,12 +24,8 @@ jobs:
           mkdir -p _site
           cp *.html *.js *.css *.json *.png _site/ 2>/dev/null || true
           printf 'window.APP_CONFIG={SUPABASE_URL:"%s",SUPABASE_ANON_KEY:"%s",GOOGLE_BOOKS_API_KEY:"%s",BRICKSET_API_KEY:"%s"};' "$SUPABASE_URL" "$SUPABASE_ANON_KEY" "$GOOGLE_BOOKS_API_KEY" "$BRICKSET_API_KEY" > _site/config.js
-          tar -cf artifact.tar -C _site .
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
+      - name: Deploy to gh-pages
+        uses: peaceiris/actions-gh-pages@v4
         with:
-          name: github-pages
-          path: artifact.tar
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./_site
