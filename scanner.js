@@ -161,18 +161,20 @@ window.ScannerModule = (() => {
         if (w && video.readyState >= 2 && video.videoWidth) {
           try {
             if (mode === 'lego' || isSanton) {
-              await w.setParameters({ tessedit_char_whitelist: '0123456789 ', tessedit_pageseg_mode: '6' });
+              await w.setParameters({ tessedit_char_whitelist: '0123456789 ', tessedit_pageseg_mode: isSanton ? '11' : '6' });
             } else {
               await w.setParameters({ tessedit_char_whitelist: '0123456789ISBNisbnXx- ', tessedit_pageseg_mode: '6' });
             }
             const vw = video.videoWidth, vh = video.videoHeight;
-            const sx = Math.floor(vw * 0.06), sy = Math.floor(vh * (isSanton ? 0.18 : 0.08));
-            const sw = Math.floor(vw * 0.88), sh = Math.floor(vh * (isSanton ? 0.64 : 0.32));
-            const outW = Math.min(480, sw);
+            const sx = Math.floor(vw * 0.06), sy = Math.floor(vh * (isSanton ? 0.16 : 0.08));
+            const sw = Math.floor(vw * 0.88), sh = Math.floor(vh * (isSanton ? 0.68 : 0.32));
+            const outW = Math.min(isSanton ? 640 : 480, sw);
             const outH = Math.round(sh * (outW / sw));
             ocrCanvas.width = outW; ocrCanvas.height = outH;
             ocrCtx.drawImage(video, sx, sy, sw, sh, 0, 0, outW, outH);
             const { data: { text } } = await w.recognize(ocrCanvas);
+            const digits = text.replace(/[^0-9]/g, '');
+            if (digits && isRunning) setStatus('Lecture : ' + digits.slice(0, 12) + '...', 'searching');
             const found = extractCode(text, mode);
             if (found && isRunning) {
               await handleMatch(found, mode === 'lego' ? 'OCR Set' : (isSanton ? 'OCR Santon' : 'OCR ISBN/ISSN'));
