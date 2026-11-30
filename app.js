@@ -145,7 +145,7 @@
     const edGrp = $('item-editeur')?.closest('.form-group');
     const ntGrp = $('item-notes')?.closest('.form-group');
     const anGrp = $('item-annee')?.closest('.form-group');
-    if (srGrp) srGrp.style.display = isSanton ? 'none' : 'block';
+    if (srGrp) { srGrp.style.display = 'block'; const lbl = srGrp.querySelector('label'); if (lbl) lbl.textContent = isSanton ? 'Taille / Collection' : 'Série / Thème'; }
     if (edGrp) edGrp.style.display = (isLego || isSanton) ? 'none' : 'block';
     if (ntGrp) ntGrp.style.display = isLego ? 'none' : 'block';
     if (anGrp) anGrp.style.display = isSanton ? 'none' : 'block';
