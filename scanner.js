@@ -1,6 +1,19 @@
 window.ScannerModule = (() => {
-  let stream = null, scanTimer = null, ocrTimer = null, isRunning = false, barcodeBusy = false;
-  let lastBar = '', barCount = 0, lastOcr = '', ocrCount = 0;
+  let stream = null, ocrTimer = null, zxingControls = null, isRunning = false;
+  let ocrWorker = null, ocrWorkerReady = null;
+
+  function getOcrWorker() {
+    if (ocrWorkerReady) return ocrWorkerReady;
+    if (typeof Tesseract === 'undefined') return Promise.resolve(null);
+    ocrWorkerReady = (async () => {
+      try {
+        const w = await Tesseract.createWorker('eng');
+        ocrWorker = w;
+        return w;
+      } catch (e) { return null; }
+    })();
+    return ocrWorkerReady;
+  }
 
   function setStatus(msg, type = 'searching') {
     const el = document.getElementById('scan-status');
@@ -12,11 +25,15 @@ window.ScannerModule = (() => {
   function isValidEan13(code) {
     if (!/^\d{13}$/.test(code)) return false;
     let sum = 0;
-    for (let i = 0; i < 12; i++) {
-      const d = Number(code.charAt(i));
-      sum += (i % 2 === 0) ? d : d * 3;
-    }
+    for (let i = 0; i < 12; i++) sum += Number(code.charAt(i)) * (i % 2 === 0 ? 1 : 3);
     return ((10 - (sum % 10)) % 10) === Number(code.charAt(12));
+  }
+
+  function isValidUpc12(code) {
+    if (!/^\d{12}$/.test(code)) return false;
+    let sum = 0;
+    for (let i = 0; i < 11; i++) sum += Number(code.charAt(i)) * (i % 2 === 0 ? 3 : 1);
+    return ((10 - (sum % 10)) % 10) === Number(code.charAt(11));
   }
 
   function isValidIsbn10(code) {
@@ -35,17 +52,10 @@ window.ScannerModule = (() => {
     return (sum + last) % 11 === 0;
   }
 
-  function isValidUpc12(code) {
-    if (!/^\d{12}$/.test(code)) return false;
-    let sum = 0;
-    for (let i = 0; i < 11; i++) sum += Number(code.charAt(i)) * (i % 2 === 0 ? 3 : 1);
-    return ((10 - (sum % 10)) % 10) === Number(code.charAt(11));
-  }
-
   function isValidBarcode(code, mode) {
     const c = String(code || '').trim();
     if (mode === 'bd') return isValidEan13(c);
-    if (mode === 'lego') return (/^570201\d{7}$/.test(c) && isValidEan13(c)) || (/^673419\d{6}$/.test(c) && isValidUpc12(c));
+    if (mode === 'lego') return isValidEan13(c) || isValidUpc12(c);
     return /^\d{12,13}$/.test(c);
   }
 
@@ -69,8 +79,6 @@ window.ScannerModule = (() => {
         if (cleanIssn.length === 8 && isValidIssn8(cleanIssn)) return cleanIssn.slice(0, 4) + '-' + cleanIssn.slice(4);
       }
     } else if (mode === 'lego') {
-      const mLegoBar = norm.match(/(?:570201\d{7}|673419\d{6})/);
-      if (mLegoBar) return mLegoBar.at(0);
       const m5 = raw.match(/\b\d{5}\b/);
       if (m5) return m5.at(0);
       const mSet = raw.match(/\b\d{4,6}\b/);
@@ -80,9 +88,8 @@ window.ScannerModule = (() => {
   }
 
   async function stopCamera() {
-    isRunning = false; barcodeBusy = false;
-    lastBar = ''; barCount = 0; lastOcr = ''; ocrCount = 0;
-    if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
+    isRunning = false;
+    if (zxingControls) { try { zxingControls.stop(); } catch (e) {} zxingControls = null; }
     if (ocrTimer) { clearTimeout(ocrTimer); ocrTimer = null; }
     if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
     const container = document.getElementById('reader-container');
@@ -90,136 +97,79 @@ window.ScannerModule = (() => {
     if (container) { container.innerHTML = ''; container.classList.remove('active'); }
     if (btnStop) btnStop.style.display = 'none';
   }
-
   async function startCamera(onDetected) {
     await stopCamera();
+    getOcrWorker();
     const container = document.getElementById('reader-container');
     const btnStop = document.getElementById('btn-stop-scan');
     const mode = document.getElementById('item-categorie')?.value || 'bd';
-    const labelOcr = mode === 'lego' ? '1. N. Set LEGO' : '1. N. ISBN / ISSN';
+    const labelOcr = mode === 'lego' ? '1. N. Set LEGO (4-6 chiffres)' : '1. N. ISBN / ISSN';
     container.innerHTML = '<div style="position:relative;width:100%;max-width:440px;margin:10px auto 0;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4/3;">' +
       '<video id="dual-scan-video" autoplay muted playsinline style="width:100%;height:100%;object-fit:cover;display:block;"></video>' +
       '<div style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;padding:12px;pointer-events:none;">' +
-      '<div style="width:92%;height:26%;border:2.5px dashed #0a84ff;border-radius:8px;background:rgba(10,132,255,0.1);position:relative;"><span style="position:absolute;top:-18px;left:4px;background:#0a84ff;color:#fff;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;">' + labelOcr + '</span></div>' +
-      '<div style="width:92%;height:46%;border:2.5px solid #34c759;border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,0.35);position:relative;"><span style="position:absolute;bottom:-18px;left:4px;background:#34c759;color:#fff;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;">2. Code-barres (978/979)</span></div>' +
+      '<div style="width:92%;height:28%;border:2.5px dashed #0a84ff;border-radius:8px;background:rgba(10,132,255,0.1);position:relative;"><span style="position:absolute;top:-18px;left:4px;background:#0a84ff;color:#fff;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;">' + labelOcr + '</span></div>' +
+      '<div style="width:92%;height:46%;border:2.5px solid #34c759;border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,0.35);position:relative;"><span style="position:absolute;bottom:-18px;left:4px;background:#34c759;color:#fff;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;">2. Code-barres</span></div>' +
       '</div></div>';
     container.classList.add('active');
     btnStop.style.display = 'inline-block';
     setStatus('Démarrage caméra...', 'searching');
 
     try {
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
-      } catch (e) {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
-      }
       const video = document.getElementById('dual-scan-video');
-      video.srcObject = stream;
-      await video.play();
       isRunning = true;
-      setStatus('Cadrez l\'ISBN en haut (bleu) ou le code-barres 978 en bas (vert)...', 'searching');
 
       const handleMatch = async (code, origin) => {
         if (!isRunning || !code) return;
         await stopCamera();
-        setStatus('Validé (' + origin + ') : ' + code, 'success');
+        setStatus('Détecté (' + origin + ') : ' + code, 'success');
         onDetected(String(code));
       };
 
-      const barCanvas = document.createElement('canvas');
-      const barCtx = barCanvas.getContext('2d', { willReadFrequently: true });
-      let nativeDetector = null;
-      if ('BarcodeDetector' in window) {
-        try { nativeDetector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a'] }); } catch (e) {}
+      // 1. Décodage code-barres vidéo continu haute vitesse (@zxing/browser)
+      if (window.ZXingBrowser && window.ZXingBrowser.BrowserMultiFormatReader) {
+        const reader = new window.ZXingBrowser.BrowserMultiFormatReader();
+        zxingControls = await reader.decodeFromConstraints(
+          { audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } },
+          video,
+          async (result) => {
+            if (!isRunning || !result) return;
+            const txt = String(result.getText ? result.getText() : result.text || '').trim();
+            if (txt && isValidBarcode(txt, mode)) {
+              await handleMatch(txt, 'code-barres');
+            }
+          }
+        );
+      } else {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' } } });
+        video.srcObject = stream;
+        await video.play();
       }
+      setStatus('Caméra prête — visez le code-barres ou le numéro...', 'searching');
 
-      const checkBarCandidate = async (raw) => {
-        const clean = String(raw || '').trim();
-        if (!isValidBarcode(clean, mode)) return false;
-        if (clean === lastBar) barCount++;
-        else { lastBar = clean; barCount = 1; setStatus('Vérification code-barres : ' + clean + '...', 'searching'); }
-        if (mode === 'lego' ? barCount >= 2 : barCount >= 1) { await handleMatch(clean, 'code-barres'); return true; }
-        return false;
-      };
-
-      scanTimer = setInterval(async () => {
-        if (!isRunning || barcodeBusy || video.readyState < 2 || !video.videoWidth) return;
-        barcodeBusy = true;
-        try {
-          const vw = video.videoWidth, vh = video.videoHeight;
-          const targetW = 800;
-          const targetH = Math.round(vh * (targetW / vw));
-          barCanvas.width = targetW; barCanvas.height = targetH;
-          barCtx.drawImage(video, 0, 0, targetW, targetH);
-          const bImg = barCtx.getImageData(0, 0, targetW, targetH);
-          const bd = bImg.data;
-          for (let i = 0; i < bd.length; i += 4) {
-            const g = 0.299 * bd.at(i) + 0.587 * bd.at(i + 1) + 0.114 * bd.at(i + 2);
-            const c = Math.max(0, Math.min(255, (g - 128) * 1.6 + 128));
-            bd.fill(c, i, i + 3);
-          }
-          barCtx.putImageData(bImg, 0, 0);
-
-          if (nativeDetector) {
-            try {
-              const res = await nativeDetector.detect(barCanvas);
-              if (res && res.length && await checkBarCandidate(res.at(0).rawValue)) return;
-            } catch (e) {}
-          }
-          if (window.Quagga && isRunning) {
-            const dataUrl = barCanvas.toDataURL('image/png');
-            await new Promise((resolve) => {
-              window.Quagga.decodeSingle({
-                src: dataUrl,
-                numOfWorkers: 0,
-                locate: true,
-                locator: { patchSize: 'medium', halfSample: true },
-                inputStream: { size: targetW },
-                decoder: { readers: ['ean_reader', 'upc_reader'] }
-              }, async (result) => {
-                if (result && result.codeResult && result.codeResult.code) {
-                  await checkBarCandidate(result.codeResult.code);
-                }
-                resolve();
-              });
-            });
-          }
-        } finally { barcodeBusy = false; }
-      }, 280);
-
+      // 2. OCR rapide sur worker persistant (zone bleue du haut)
       const ocrCanvas = document.createElement('canvas');
       const ocrCtx = ocrCanvas.getContext('2d', { willReadFrequently: true });
       const runOcrLoop = async () => {
         if (!isRunning) return;
-        if (typeof Tesseract !== 'undefined' && video.readyState >= 2 && video.videoWidth) {
+        const w = await getOcrWorker();
+        if (w && video.readyState >= 2 && video.videoWidth) {
           try {
             const vw = video.videoWidth, vh = video.videoHeight;
-            const sx = Math.floor(vw * 0.03), sy = Math.floor(vh * 0.08);
-            const sw = Math.floor(vw * 0.94), sh = Math.floor(vh * 0.36);
+            const sx = Math.floor(vw * 0.04), sy = Math.floor(vh * 0.08);
+            const sw = Math.floor(vw * 0.92), sh = Math.floor(vh * 0.34);
             ocrCanvas.width = sw; ocrCanvas.height = sh;
             ocrCtx.drawImage(video, sx, sy, sw, sh, 0, 0, sw, sh);
-            const imgData = ocrCtx.getImageData(0, 0, sw, sh);
-            const d = imgData.data;
-            for (let i = 0; i < d.length; i += 4) {
-              const lum = 0.299 * d.at(i) + 0.587 * d.at(i + 1) + 0.114 * d.at(i + 2);
-              const c = Math.max(0, Math.min(255, (lum - 128) * 1.4 + 128));
-              d.fill(c, i, i + 3);
-            }
-            ocrCtx.putImageData(imgData, 0, 0);
-            const { data: { text } } = await Tesseract.recognize(ocrCanvas, 'eng');
-            const prev = text.replace(/\s+/g, ' ').trim().slice(0, 32);
-            if (prev && isRunning) setStatus('OCR : "' + prev + '"', 'searching');
+            const { data: { text } } = await w.recognize(ocrCanvas);
             const found = extractCode(text, mode);
             if (found && isRunning) {
-              if (found === lastOcr) ocrCount++;
-              else { lastOcr = found; ocrCount = 1; setStatus('Vérification ISBN/ISSN : ' + found + '...', 'searching'); }
-              if (ocrCount >= 1) { await handleMatch(found, mode === 'lego' ? 'OCR Set' : 'OCR ISBN/ISSN'); return; }
+              await handleMatch(found, mode === 'lego' ? 'OCR Set' : 'OCR ISBN/ISSN');
+              return;
             }
           } catch (e) {}
         }
-        if (isRunning) ocrTimer = setTimeout(runOcrLoop, 500);
+        if (isRunning) ocrTimer = setTimeout(runOcrLoop, 250);
       };
-      ocrTimer = setTimeout(runOcrLoop, 300);
+      ocrTimer = setTimeout(runOcrLoop, 200);
     } catch (err) {
       await stopCamera();
       setStatus('Caméra indisponible (' + (err.message || err) + '). Utilisez Photo.', 'error');
@@ -231,22 +181,22 @@ window.ScannerModule = (() => {
     await stopCamera();
     const mode = document.getElementById('item-categorie')?.value || 'bd';
     setStatus('Analyse de la photo...', 'searching');
-    if (typeof Tesseract !== 'undefined') {
-      try {
-        setStatus('Lecture ISBN / ISSN sur la photo...', 'searching');
-        const { data: { text } } = await Tesseract.recognize(file, 'eng');
-        const found = extractCode(text, mode);
-        if (found) { setStatus('Numéro lu : ' + found, 'success'); onDetected(found); return; }
-      } catch (e) {}
-    }
     try {
-      const qr = new Html5Qrcode('reader-hidden', { useBarCodeDetectorIfSupported: false, formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13] });
+      const qr = new Html5Qrcode('reader-hidden', { useBarCodeDetectorIfSupported: false });
       const txt = await qr.scanFile(file, false);
       qr.clear();
       if (txt && isValidBarcode(txt, mode)) { setStatus('Code-barres lu : ' + txt, 'success'); onDetected(txt); return; }
     } catch (e) {}
+    const w = await getOcrWorker();
+    if (w) {
+      try {
+        const { data: { text } } = await w.recognize(file);
+        const found = extractCode(text, mode);
+        if (found) { setStatus('Numéro lu : ' + found, 'success'); onDetected(found); return; }
+      } catch (e) {}
+    }
     if (typeof onFallbackOcr === 'function') onFallbackOcr(file);
-    else setStatus('Aucun numéro ISBN/ISSN ni code-barres valide détecté sur la photo.', 'error');
+    else setStatus('Aucun code-barres ni numéro valide détecté sur la photo.', 'error');
   }
 
   return { startCamera, stopCamera, scanFromFile, setStatus };

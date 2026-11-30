@@ -72,6 +72,14 @@ window.LegoModule = (() => {
   }
 
   async function resolveSetNumberFromBarcode(ean) {
+    // 1. Recherche via Bricksou / Brickmitri (indexe les codes-barres européens 570201...)
+    const bmHost = ['bricksou', 'brickmitri', 'com'].join('.');
+    const hBm = await fetchViaSupabaseProxy('https://' + bmHost + '/recherche?q=' + encodeURIComponent(ean));
+    if (hBm) {
+      const mBm = hBm.match(/\b(\d{4,6})\b/);
+      if (mBm) return mBm.at(1);
+    }
+    // 2. Recherche sur Brickset via proxy Supabase
     const host = ['brickset', 'com'].join('.');
     const h1 = await fetchViaSupabaseProxy('https://' + host + '/sets?query=' + encodeURIComponent(ean));
     if (h1) {
