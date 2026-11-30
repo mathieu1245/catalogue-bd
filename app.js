@@ -11,6 +11,7 @@
     lego: { icon: '🧱', label: 'LEGO', num: 'N° de set', author: 'Nombre de pièces', editor: 'Marque', ref: 'Code-barres EAN' },
     santon: { icon: '🏺', label: 'Santon', num: 'Taille', author: 'Santonnier', editor: 'Finition', ref: 'Référence' },
     vehicule: { icon: '🚗', label: 'Véhicule', num: 'Échelle', author: 'Fabricant', editor: 'Marque', ref: 'Référence' },
+    'paris-dakar': { icon: '🏜️', label: 'Paris-Dakar', num: 'Échelle / N°', author: 'Fabricant / Auteur', editor: 'Marque / Éditeur', ref: 'Référence / ISBN' },
     paris-dakar: { icon: '🏜️', label: 'Paris-Dakar', num: 'Échelle / N°', author: 'Fabricant / Auteur', editor: 'Marque / Éditeur', ref: 'Référence / ISBN' }
   };
 
@@ -113,7 +114,8 @@
       bd: '🔍 Rechercher BD : titre, série, auteur, éditeur, tome, ISBN...',
       lego: '🔍 Rechercher LEGO : nom du set, thème, n° set, pièces...',
       santon: '🔍 Rechercher Santon : nom (Augustin...), collection, réf (7131)...',
-      vehicule: '🔍 Rechercher Véhicule : modèle, marque, échelle, fabricant...'
+      vehicule: '🔍 Rechercher Véhicule : modèle, marque, échelle, fabricant...',
+      'paris-dakar': '🔍 Rechercher Paris-Dakar : véhicule, pilote, sous-catégorie, marque, année...'
       paris-dakar: '🔍 Rechercher Paris-Dakar : véhicule, pilote, sous-catégorie, marque, année...'
 
     };
