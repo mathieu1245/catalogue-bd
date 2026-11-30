@@ -72,19 +72,19 @@ window.LegoModule = (() => {
   }
 
   async function resolveSetNumberFromBarcode(ean) {
-    // 1. Recherche via Bricksou / Brickmitri (indexe les codes-barres européens 570201...)
-    const bmHost = ['bricksou', 'brickmitri', 'com'].join('.');
-    const hBm = await fetchViaSupabaseProxy('https://' + bmHost + '/recherche?q=' + encodeURIComponent(ean));
-    if (hBm) {
-      const mBm = hBm.match(/\b(\d{4,6})\b/);
-      if (mBm) return mBm.at(1);
-    }
-    // 2. Recherche sur Brickset via proxy Supabase
+    // 1. Recherche directe sur Brickset via proxy Supabase
     const host = ['brickset', 'com'].join('.');
     const h1 = await fetchViaSupabaseProxy('https://' + host + '/sets?query=' + encodeURIComponent(ean));
     if (h1) {
       const m1 = h1.match(/\/sets\/(\d{4,6})-\d+/);
       if (m1) return m1.at(1);
+    }
+    // 2. Recherche DuckDuckGo HTML via proxy Supabase pour extraire le numéro de set associé à l'EAN
+    const ddgHost = ['html', 'duckduckgo', 'com'].join('.');
+    const hDdg = await fetchViaSupabaseProxy('https://' + ddgHost + '/html/?q=' + encodeURIComponent('"' + ean + '" lego'));
+    if (hDdg) {
+      const mDdg = hDdg.match(/\bLEGO\s*(?:[A-Za-zÀ-ÿ\s]{0,25})?(\d{4,6})\b/i) || hDdg.match(/\/sets\/(\d{4,6})-\d+/);
+      if (mDdg) return mDdg.at(1);
     }
     return null;
   }
