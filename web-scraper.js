@@ -34,15 +34,29 @@ window.WebScraperModule = (() => {
     return null;
   }
 
-  function parseEscoffierTitle(raw) {
-    const clean = String(raw || '').split('|').at(0).trim();
-    const mSize = clean.match(/[-–]\s*(2\s*cm|5\s*cm|7\s*cm(?:\s*brut)?|9\s*cm|les\s*na[ïi]fs)/i);
-    if (mSize) {
-      const col = 'Collection ' + mSize.at(1).replace(/cm/i, 'cm').trim();
-      const nom = clean.slice(0, mSize.index).trim();
-      return { titre: nom || clean, serie: col };
+  function detectEscoffierSize(text, ref = '') {
+    const mCol = String(text || '').match(/(?:Collection\s*)?(7\s*cm\s*brut|2\s*cm|5\s*cm|7\s*cm|9\s*cm|les\s*na[ïi]fs)/i);
+    if (mCol) {
+      const val = mCol.at(1).replace(/\s+/g, ' ').trim();
+      return /na[ïi]fs/i.test(val) ? 'Collection Les Naïfs' : ('Collection ' + val.toLowerCase());
     }
-    return { titre: clean, serie: '' };
+    const r = String(ref || '').trim().toUpperCase();
+    if (/^7\d{3}$/.test(r)) return 'Collection 7 cm';
+    if (/^5\d{3}$/.test(r)) return 'Collection 5 cm';
+    if (/^9\d{3}$/.test(r)) return 'Collection 9 cm';
+    if (/^2\d{3}$/.test(r)) return 'Collection 2 cm';
+    if (/^N[A-Z0-9]+$/.test(r)) return 'Collection Les Naïfs';
+    return '';
+  }
+
+  function parseEscoffierTitle(raw, ref = '') {
+    const clean = String(raw || '').split('|').at(0).trim();
+    const mSize = clean.match(/[-–]\s*(7\s*cm\s*brut|2\s*cm|5\s*cm|7\s*cm|9\s*cm|les\s*na[ïi]fs)/i);
+    if (mSize) {
+      const nom = clean.slice(0, mSize.index).trim();
+      return { titre: nom || clean, serie: detectEscoffierSize(mSize.at(1), ref) };
+    }
+    return { titre: clean, serie: detectEscoffierSize(clean, ref) };
   }
 
   async function searchEscoffier(query) {
@@ -76,8 +90,8 @@ window.WebScraperModule = (() => {
       const refMatch = card.textContent.match(/Ref\s*:\s*([A-Za-z0-9-]+)/i);
       const rawName = linkEl?.textContent?.trim() || '';
       if (!rawName) continue;
-      const parsed = parseEscoffierTitle(rawName);
       const ref = refMatch ? refMatch.at(1).trim() : (/^\d{4}$/.test(q) ? q : '');
+      const parsed = parseEscoffierTitle(rawName, ref);
       let imgUrl = imgEl?.getAttribute('src') || imgEl?.getAttribute('data-src') || '';
       if (imgUrl && !/^https?:\/\//i.test(imgUrl)) imgUrl = 'https://' + host + imgUrl;
       results.push({
@@ -132,16 +146,18 @@ window.WebScraperModule = (() => {
     }
 
     const isEscoffier = /escoffier\.fr/i.test(cleanUrl);
-    const parsed = isEscoffier ? parseEscoffierTitle(jsonLd.titre || ogTitle) : { titre: (jsonLd.titre || ogTitle).split('|').at(0).split(' - ').at(0).trim(), serie: '' };
+    
+    const parsed = isEscoffier ? parseEscoffierTitle(jsonLd.titre || ogTitle, ref) : { titre: (jsonLd.titre || ogTitle).split('|').at(0).split(' - ').at(0).trim(), serie: '' };
     const yearMatch = (parsed.titre + ' ' + ogDesc).match(/\b(19\d{2}|20\d{2})\b/);
     const scaleMatch = category === 'vehicule' ? (parsed.titre + ' ' + ogDesc).match(/\b1\s*[:/]\s*(12|18|24|32|43|50|64|87)\b/) : null;
     const sizeMatch = category === 'santon' ? (parsed.titre + ' ' + ogDesc).match(/\b(\d{1,2})\s*cm\b/i) : null;
 
-    let serie = parsed.serie;
+    const crumbText = doc.querySelector('.breadcrumbs')?.textContent || '';
+    let serie = parsed.serie || (isEscoffier ? detectEscoffierSize(crumbText + ' ' + ogDesc, ref) : '');
     if (!serie && scaleMatch) serie = 'Échelle 1/' + scaleMatch.at(1);
     else if (!serie && sizeMatch) serie = 'Collection ' + sizeMatch.at(1) + ' cm';
 
-    const ref = skuText || jsonLd.code_barre || fallbackRef;
+    
     const siteName = isEscoffier ? 'Santons Escoffier' : (getMeta('meta[property="og:site_name"]') || new URL(cleanUrl).hostname.replace(/^www\./, '').split('.').at(0));
     const brand = isEscoffier ? 'Santons Escoffier' : (jsonLd.auteur_marque || (siteName.charAt(0).toUpperCase() + siteName.slice(1)));
 
