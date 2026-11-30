@@ -2,7 +2,7 @@
   const cfg = window.APP_CONFIG || {};
   if (!cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) { alert('Configurez config.js'); return; }
   const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
-  let currentUser = null, allPersonnes = [], allItems = [], isSignUpMode = false, currentDetailItem = null;
+  let currentUser = null, allPersonnes = [], allItems = [], isSignUpMode = false, currentDetailItem = null, editingItemId = null;
   const $ = (id) => document.getElementById(id) || { addEventListener:()=>{}, style:{}, value:"all", options:[], innerHTML:"" };
   const esc = (s) => String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 
@@ -151,8 +151,8 @@
         ${items.map(i => {
           const m = CATS[i.categorie] || CATS.bd;
           const img = i.photo_url ? `<img src="${esc(i.photo_url)}" class="item-photo" alt="">` : `<div class="item-photo-placeholder">${m.icon}</div>`;
-          const sub = [i.serie, i.numero ? `#${i.numero}` : '', i.auteur_marque].filter(Boolean).join(' • ');
-          return `<div class="item-card" data-id="${i.id}">${img}<div class="item-info"><span class="type-badge ${i.categorie}">${m.label}</span><h3>${esc(i.titre)}</h3>${sub ? `<p>${esc(sub)}</p>` : ''}${i.code_barre ? `<p>Réf : ${esc(i.code_barre)}</p>` : ''}</div></div>`;
+          const sub = i.serie ? esc(i.serie) : '';
+          return `<div class="item-card" data-id="${i.id}">${img}<div class="item-info"><span class="type-badge ${i.categorie}">${m.label}</span><h3>${esc(i.titre)}</h3>${sub ? `<p>${sub}</p>` : ''}</div></div>`;
         }).join('')}
       </div>`).join('');
     box.querySelectorAll('.item-card').forEach(c => c.addEventListener('click', () => openDetail(c.dataset.id)));
@@ -170,6 +170,9 @@
   $('search-input').addEventListener('input', renderItems);
 
   $('btn-fab-add').addEventListener('click', () => {
+    editingItemId = null;
+    const mh = document.querySelector('#modal-add .modal-header h2');
+    if (mh) mh.textContent = 'Ajouter un objet';
     $('form-add-item').reset();
     $('search-results').innerHTML = '';
     $('item-photo-preview').style.display = 'none';
@@ -288,19 +291,64 @@ img.src = ev.target.result;
 reader.readAsDataURL(file);
 });
 $('form-add-item').addEventListener('submit', async (e) => {
-e.preventDefault();
-const { error } = await sb.from('items').insert([{
-user_id: currentUser.id, categorie: $('item-categorie').value, personne: $('item-personne').value.trim() || 'Moi',
- titre: $('item-titre').value.trim(), serie: $('item-serie').value.trim(),
-numero: $('item-numero').value.trim(), auteur_marque: $('item-auteur').value.trim(), editeur: $('item-editeur').value.trim(),
-annee: $('item-annee').value.trim(), code_barre: $('item-code-barre').value.trim(), photo_url: $('item-photo-url').value.trim(),
-notes: $('item-notes').value.trim()
-}]);
-if (error) { alert('Erreur : ' + error.message); return; }
-await ScannerModule.stopCamera();
-$('modal-add').classList.remove('active');
-await loadData();
+  e.preventDefault();
+  const payload = {
+    categorie: $('item-categorie').value,
+    personne: $('item-personne').value.trim() || 'Moi',
+    titre: $('item-titre').value.trim(),
+    serie: $('item-serie').value.trim(),
+    numero: $('item-numero').value.trim(),
+    auteur_marque: $('item-auteur').value.trim(),
+    editeur: $('item-editeur').value.trim(),
+    annee: $('item-annee').value.trim(),
+    code_barre: $('item-code-barre').value.trim(),
+    photo_url: $('item-photo-url').value.trim(),
+    notes: $('item-notes').value.trim()
+  };
+  let err = null;
+  if (editingItemId) {
+    const res = await sb.from('items').update(payload).eq('id', editingItemId);
+    err = res.error;
+  } else {
+    payload.user_id = currentUser.id;
+    const res = await sb.from('items').insert([payload]);
+    err = res.error;
+  }
+  if (err) { alert('Erreur : ' + err.message); return; }
+  editingItemId = null;
+  await ScannerModule.stopCamera();
+  $('modal-add').classList.remove('active');
+  await loadData();
 });
+
+$('btn-edit-item').addEventListener('click', () => {
+  if (!currentDetailItem) return;
+  const it = currentDetailItem;
+  editingItemId = it.id;
+  $('modal-detail').classList.remove('active');
+  $('form-add-item').reset();
+  $('search-results').innerHTML = '';
+  $('scan-status').className = 'scan-status';
+  const mh = document.querySelector('#modal-add .modal-header h2');
+  if (mh) mh.textContent = 'Modifier l\'objet';
+  $('item-categorie').value = it.categorie || 'bd';
+  adaptForm();
+  if ($('item-personne')) $('item-personne').value = it.personne || 'Moi';
+  $('item-titre').value = it.titre || '';
+  $('item-serie').value = it.serie || '';
+  $('item-numero').value = it.numero || '';
+  $('item-auteur').value = it.auteur_marque || '';
+  $('item-editeur').value = it.editeur || '';
+  $('item-annee').value = it.annee || '';
+  $('item-code-barre').value = it.code_barre || '';
+  $('item-notes').value = it.notes || '';
+  $('item-photo-url').value = it.photo_url || '';
+  const p = $('item-photo-preview');
+  if (it.photo_url) { p.src = it.photo_url; p.style.display = 'block'; }
+  else { p.style.display = 'none'; }
+  $('modal-add').classList.add('active');
+});
+
 function openDetail(id) {
   const i = allItems.find(x => x.id === id);
   if (!i) return;
