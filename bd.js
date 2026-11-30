@@ -68,20 +68,25 @@ window.BDModule = (() => {
         const get = (n) => Array.from(dc.getElementsByTagNameNS('*', n)).map(e => e.textContent.trim()).filter(Boolean);
         const titles = get('title');
         const rels = get('relation');
+        const descs = get('description');
         const rawT = (titles.at(0) || '').split(' / ').at(0);
         const subT = titles.at(1) || rels.at(0) || '';
         const p = parseBdTitle(rawT, subT);
         const dateTxt = get('date').join(' ');
         const yearM = dateTxt.match(/(19|20)\d{2}/);
+        const creators = get('creator')
+          .map(c => c.replace(/\s*\([^)]*\)/g, '').replace(/\.\s*Auteur.*$/i, '').replace(/\.$/, '').trim())
+          .filter(Boolean);
         return {
           source: 'BnF',
           titre: p.titre,
           serie: p.serie,
           numero: p.numero,
-          auteur_marque: get('creator').join(', ').replace(/\.$/, ''),
+          auteur_marque: [...new Set(creators)].join(', '),
           editeur: get('publisher').at(0) || '',
           annee: yearM ? yearM.at(0) : '',
           code_barre: isIsbn ? query : '',
+          notes: descs.join(' ').slice(0, 400),
           photo_url: ''
         };
       });
@@ -221,15 +226,22 @@ window.BDModule = (() => {
 
   async function enrichCovers(results) {
     if (!Array.isArray(results) || !results.length) return results;
-    const existingCover = results.find(r => r.photo_url)?.photo_url || '';
-    if (existingCover) {
-      results.forEach(r => { if (!r.photo_url) r.photo_url = existingCover; });
-      return results;
+    const first = results.at(0);
+    for (const r of results.slice(1)) {
+      if (!first.serie && r.serie) first.serie = r.serie;
+      if (!first.numero && r.numero) first.numero = r.numero;
+      if (!first.auteur_marque && r.auteur_marque) first.auteur_marque = r.auteur_marque;
+      if (!first.editeur && r.editeur) first.editeur = r.editeur;
+      if (!first.annee && r.annee) first.annee = r.annee;
+      if (!first.code_barre && r.code_barre) first.code_barre = r.code_barre;
+      if (!first.notes && r.notes) first.notes = r.notes;
+      if (!first.photo_url && r.photo_url) first.photo_url = r.photo_url;
     }
-    const found = await findCoverForItem(results.at(0));
-    if (found) {
-      results.forEach(r => { if (!r.photo_url) r.photo_url = found; });
+    if (!first.photo_url) {
+      const found = await findCoverForItem(first);
+      if (found) first.photo_url = found;
     }
+    results.forEach(r => { if (!r.photo_url && first.photo_url) r.photo_url = first.photo_url; });
     return results;
   }
 
