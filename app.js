@@ -140,10 +140,13 @@
     $('scanner-box').style.display = isScan ? 'block' : 'none';
     $('web-link-box').style.display = isScan ? 'none' : 'block';
     isLego = (cat === 'lego');
+    const isSanton = (cat === 'santon');
     const edGrp = $('item-editeur')?.closest('.form-group');
     const ntGrp = $('item-notes')?.closest('.form-group');
-    if (edGrp) edGrp.style.display = isLego ? 'none' : 'block';
+    const anGrp = $('item-annee')?.closest('.form-group');
+    if (edGrp) edGrp.style.display = (isLego || isSanton) ? 'none' : 'block';
     if (ntGrp) ntGrp.style.display = isLego ? 'none' : 'block';
+    if (anGrp) anGrp.style.display = isSanton ? 'none' : 'block';
     isLego = (cat === 'lego');
     if ($('item-editeur')?.parentElement) $('item-editeur').parentElement.style.display = isLego ? 'none' : 'block';
     if ($('item-notes')?.parentElement) $('item-notes').parentElement.style.display = isLego ? 'none' : 'block';
