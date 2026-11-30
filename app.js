@@ -125,7 +125,7 @@
         .filter(Boolean)
     )].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
 
-    const labelAll = cat === 'lego' ? '📂 Tous thèmes LEGO' : (cat === 'santon' ? '📂 Toutes collections' : '📂 Toutes séries / thèmes');
+    const labelAll = cat === 'lego' ? '📂 Tous thèmes LEGO' : (cat === 'santon' ? '📂 Toutes collections' : (cat === 'paris-dakar' ? '📂 Toutes sous-catégories' : '📂 Toutes séries / thèmes'));
     selS.innerHTML = `<option value="all">${labelAll}</option>` + series.map(sr => `<option value="${esc(sr)}">${esc(sr)}</option>`).join('');
     selS.value = series.includes(prevS) ? prevS : 'all';
   }
@@ -201,7 +201,7 @@
     $('modal-add').classList.add('active');
   });
 
-  $('item-categorie').addEventListener('change', adaptForm);
+  $('item-categorie').addEventListener('change', adaptForm); if ($('item-serie-dakar')) $('item-serie-dakar').addEventListener('change', (e) => { $('item-serie').value = e.target.value; });
   function adaptForm() {
     const cat = $('item-categorie').value, m = CATS[cat] || CATS.bd;
     $('label-numero').textContent = m.num;
@@ -213,7 +213,7 @@
     $('scanner-box').style.display = isScan ? 'block' : 'none';
     $('web-link-box').style.display = isScan ? 'none' : 'block';
     const isLego = (cat === 'lego');
-    const isSanton = (cat === 'santon');
+    const isSanton = (cat === 'santon'); const isDakar = (cat === 'paris-dakar'); if ($('label-serie')) $('label-serie').textContent = isDakar ? 'Sous-catégorie' : 'Série / Thème'; if ($('item-serie')) $('item-serie').style.display = isDakar ? 'none' : 'block'; if ($('item-serie-dakar')) { $('item-serie-dakar').style.display = isDakar ? 'block' : 'none'; if (isDakar) $('item-serie-dakar').value = $('item-serie').value || ''; }
     const srGrp = $('item-serie')?.closest('.form-group');
     const nmGrp = $('item-numero')?.closest('.form-group');
     const edGrp = $('item-editeur')?.closest('.form-group');
