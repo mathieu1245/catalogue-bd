@@ -13,26 +13,46 @@ window.BDModule = (() => {
   }
 
   function parseBdTitle(rawTitle, subtitle = '') {
-    let t = String(rawTitle || '').trim();
-    let serie = String(subtitle || '').trim();
+    let t = String(rawTitle || '').split(' / ').at(0).trim();
+    let serie = String(subtitle || '').split(' / ').at(0).trim();
     let numero = '';
-    const tomeMatch = (t + ' ' + serie).match(/(?:tome|t\.?|vol\.?|n\u00b0|no|#)\s*(\d+)/i);
-    if (tomeMatch) numero = tomeMatch.at(1);
-    const dotNum = t.match(/^([^.;:–-]+)[.;]\s*(\d{1,3})\s*[,:-]\s*(.+)$/);
-    if (dotNum) {
-      if (!serie) serie = dotNum.at(1).trim();
-      if (!numero) numero = dotNum.at(2).trim();
-      t = dotNum.at(3).trim();
-    } else {
-      const parts = t.split(/\s+[-–:]\s*/);
-      if (parts.length >= 2) {
-        if (!serie) serie = parts.at(0).replace(/[,-]$/, '').trim();
-        if (!numero) {
-          const n2 = parts.at(1).match(/^(\d+)(?:[.,-:\s]|$)/);
-          if (n2) numero = n2.at(1);
-        }
+
+    // Format BnF standard : "La confrérie des tempêtes. 1, Thoorak" ou "Astérix. 4, Astérix gladiateur"
+    const bnfDot = t.match(/^([^.;:]+)[.;]\s*(?:tome|t\.?|vol\.?|n°)?\s*(\d{1,3})\s*[,:-]\s*(.+)$/i);
+    if (bnfDot) {
+      if (!serie) serie = bnfDot.at(1).trim();
+      numero = bnfDot.at(2).trim();
+      t = bnfDot.at(3).trim();
+    }
+
+    // Format "Série - Tome 1 : Titre" ou "Série, Tome 1 : Titre"
+    if (!numero) {
+      const mFull = t.match(/^(.+?)\s*[-–:,]\s*(?:tome|t\.?|vol\.?|n°|no|#)\s*(\d{1,3})\s*[:.-]\s*(.+)$/i);
+      if (mFull) {
+        if (!serie) serie = mFull.at(1).trim();
+        numero = mFull.at(2).trim();
+        t = mFull.at(3).trim();
       }
     }
+
+    // Recherche générale du numéro de tome
+    if (!numero) {
+      const tomeMatch = (t + ' ' + serie).match(/(?:tome|t\.?|vol\.?|n°|no|#)\s*(\d{1,3})/i);
+      if (tomeMatch) numero = tomeMatch.at(1);
+    }
+
+    if (!serie) {
+      const parts = t.split(/\s+[-–:]\s+/);
+      if (parts.length >= 2) {
+        serie = parts.at(0).replace(/[,-]$/, '').trim();
+        if (!numero) {
+          const n2 = parts.at(1).match(/^(\d{1,3})(?:[.,-:\s]|$)/);
+          if (n2) numero = n2.at(1);
+        }
+        t = parts.slice(1).join(' - ').replace(/^(?:tome|t\.?|n°)?\s*\d{1,3}\s*[:.-]\s*/i, '').trim();
+      }
+    }
+
     if (!numero) {
       const endNum = t.match(/[,\s]+(\d{1,3})$/);
       if (endNum) {
@@ -40,6 +60,7 @@ window.BDModule = (() => {
         if (!serie) serie = t.slice(0, endNum.index).replace(/[,-]$/, '').trim();
       }
     }
+
     return { titre: t || 'Sans titre', serie, numero };
   }
 
@@ -254,6 +275,23 @@ window.BDModule = (() => {
   async function searchWebBookFallback(query, fallbackIsbn = '') {
     const q = String(query || '').trim();
     if (!q) return null;
+
+    // 1. Recherche directe Cultura par EAN (JSON-LD complet avec couverture haute définition)
+    if (/^\d{13}$/.test(fallbackIsbn)) {
+      const cultHost = ['www', 'cultura', 'com'].join('.');
+      const cHtml = await fetchViaSupabaseProxy('https://' + cultHost + '/catalogsearch/result/?q=' + fallbackIsbn);
+      if (cHtml) {
+        const mProd = cHtml.match(/href="(https?:\/\/www\.cultura\.com\/p-[^"]+)"/i) || cHtml.match(/href="(\/p-[^"]+)"/i);
+        if (mProd) {
+          const pUrl = mProd.at(1).startsWith('http') ? mProd.at(1) : ('https://' + cultHost + mProd.at(1));
+          const pHtml = await fetchViaSupabaseProxy(pUrl);
+          const meta = extractWebBookMeta(pHtml, fallbackIsbn);
+          if (meta && (meta.titre || meta.photo_url)) return meta;
+        }
+      }
+    }
+
+    // 2. Recherche Babelio
     const babHost = ['www', 'babelio', 'com'].join('.');
     const html = await fetchViaSupabaseProxy('https://' + babHost + '/recherche.php?Recherche=' + encodeURIComponent(q));
     if (html) {
@@ -261,7 +299,7 @@ window.BDModule = (() => {
       if (mBook) {
         const bookHtml = await fetchViaSupabaseProxy('https://' + babHost + mBook.at(1));
         const meta = extractWebBookMeta(bookHtml, fallbackIsbn);
-        if (meta && meta.titre) {
+        if (meta && (meta.titre || meta.photo_url)) {
           if (!meta.photo_url) {
             const mImg = bookHtml?.match(/(?:https?:\/\/www\.babelio\.com)?\/couv\/[A-Za-z0-9_.-]+\.(?:jpg|jpeg|png|webp)/i);
             if (mImg) meta.photo_url = mImg.at(0).startsWith('http') ? mImg.at(0) : ('https://' + babHost + mImg.at(0));
@@ -273,17 +311,6 @@ window.BDModule = (() => {
       if (mImgOnly) {
         const u = mImgOnly.at(0).startsWith('http') ? mImgOnly.at(0) : ('https://' + babHost + mImgOnly.at(0));
         return { source: 'Babelio', titre: '', serie: '', numero: '', auteur_marque: '', editeur: '', annee: '', code_barre: fallbackIsbn, photo_url: u, notes: '' };
-      }
-    }
-    const ddgHost = ['html', 'duckduckgo', 'com'].join('.');
-    const ddgHtml = await fetchViaSupabaseProxy('https://' + ddgHost + '/html/?q=' + encodeURIComponent('"' + q + '"'));
-    if (ddgHtml) {
-      const doc = new DOMParser().parseFromString(ddgHtml, 'text/html');
-      const links = Array.from(doc.querySelectorAll('a.result__a')).map(a => a.getAttribute('href')).filter(u => u && /^https?:\/\//i.test(u));
-      for (const link of links.slice(0, 2)) {
-        const pHtml = await fetchViaSupabaseProxy(link);
-        const meta = extractWebBookMeta(pHtml, fallbackIsbn);
-        if (meta && (meta.titre || meta.photo_url)) return meta;
       }
     }
     return null;
