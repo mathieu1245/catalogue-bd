@@ -1,0 +1,1 @@
+window.APP_CONFIG={SUPABASE_URL:"https://pfsyvkhinpneegbncfhj.supabase.co",SUPABASE_ANON_KEY:"sb_publishable_o5g4rHK4HyBTtI35I7WIvQ_2hvjA66A",GOOGLE_BOOKS_API_KEY:"AIzaSyDN4c4RMxkOWM8tw-3nnAqQdaMM59R5poY",BRICKSET_API_KEY:"3-cMCS-HE0x-vb2S5"};
