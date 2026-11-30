@@ -161,27 +161,17 @@ window.ScannerModule = (() => {
         if (w && video.readyState >= 2 && video.videoWidth) {
           try {
             if (mode === 'lego' || isSanton) {
-              await w.setParameters({ tessedit_char_whitelist: '0123456789 ', tessedit_pageseg_mode: isSanton ? '7' : '6' });
+              await w.setParameters({ tessedit_char_whitelist: '0123456789 ', tessedit_pageseg_mode: '6' });
             } else {
               await w.setParameters({ tessedit_char_whitelist: '0123456789ISBNisbnXx- ', tessedit_pageseg_mode: '6' });
             }
             const vw = video.videoWidth, vh = video.videoHeight;
-            const sx = Math.floor(vw * 0.08), sy = Math.floor(vh * (isSanton ? 0.22 : 0.08));
-            const sw = Math.floor(vw * 0.84), sh = Math.floor(vh * (isSanton ? 0.56 : 0.32));
-            const outW = Math.min(isSanton ? 360 : 480, sw);
+            const sx = Math.floor(vw * 0.06), sy = Math.floor(vh * (isSanton ? 0.18 : 0.08));
+            const sw = Math.floor(vw * 0.88), sh = Math.floor(vh * (isSanton ? 0.64 : 0.32));
+            const outW = Math.min(480, sw);
             const outH = Math.round(sh * (outW / sw));
             ocrCanvas.width = outW; ocrCanvas.height = outH;
             ocrCtx.drawImage(video, sx, sy, sw, sh, 0, 0, outW, outH);
-            if (isSanton) {
-              const id = ocrCtx.getImageData(0, 0, outW, outH);
-              const d = id.data;
-              for (let i = 0; i < d.length; i += 4) {
-                const g = 0.299 * d.at(i) + 0.587 * d.at(i + 1) + 0.114 * d.at(i + 2);
-                const c = Math.max(0, Math.min(255, (g - 128) * 1.7 + 128));
-                d.fill(c, i, i + 3);
-              }
-              ocrCtx.putImageData(id, 0, 0);
-            }
             const { data: { text } } = await w.recognize(ocrCanvas);
             const found = extractCode(text, mode);
             if (found && isRunning) {
@@ -190,7 +180,7 @@ window.ScannerModule = (() => {
             }
           } catch (e) {}
         }
-        if (isRunning) ocrTimer = setTimeout(runOcrLoop, isSanton ? 50 : 100);
+        if (isRunning) ocrTimer = setTimeout(runOcrLoop, 80);
       };
       ocrTimer = setTimeout(runOcrLoop, 80);
     } catch (err) {
