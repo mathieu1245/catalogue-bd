@@ -1,11 +1,19 @@
-name: Deployer sur GitHub Pages
+name: Deploy to GitHub Pages
+
 on:
   push:
-    branches: ["main"]
+    branches: [ main ]
+  workflow_dispatch:
+
 permissions:
   contents: read
   pages: write
   id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
 jobs:
   deploy:
     environment:
@@ -13,8 +21,9 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Generer config.js
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Generate config.js from GitHub Secrets
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
@@ -22,8 +31,12 @@ jobs:
           BRICKSET_API_KEY: ${{ secrets.BRICKSET_API_KEY }}
         run: |
           printf 'window.APP_CONFIG={SUPABASE_URL:"%s",SUPABASE_ANON_KEY:"%s",GOOGLE_BOOKS_API_KEY:"%s",BRICKSET_API_KEY:"%s"};' "$SUPABASE_URL" "$SUPABASE_ANON_KEY" "$GOOGLE_BOOKS_API_KEY" "$BRICKSET_API_KEY" > config.js
-      - uses: actions/upload-pages-artifact@v3
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v4
         with:
           path: '.'
-      - id: deployment
+      - name: Deploy to GitHub Pages
+        id: deployment
         uses: actions/deploy-pages@v4
