@@ -76,22 +76,72 @@
   }
 
 
-  function updateColFilter() {}
+  function updateColFilter() {
+    const cat = $('filter-categorie').value;
+    const pers = $('active-personne').value;
+    const selS = $('filter-serie');
+    if (!selS || !selS.options) return;
+    const prev = selS.value || 'all';
+
+    const placeholders = {
+      all: '🔍 Rechercher titre, série, set, auteur, santonnier, réf...',
+      bd: '🔍 Rechercher BD : titre, série, auteur, éditeur, tome, ISBN...',
+      lego: '🔍 Rechercher LEGO : nom du set, thème, n° set, pièces...',
+      santon: '🔍 Rechercher Santon : nom (Augustin...), collection, réf (7131)...',
+      vehicule: '🔍 Rechercher Véhicule : modèle, marque, échelle, fabricant...'
+    };
+    if ($('search-input')) $('search-input').placeholder = placeholders[cat] || placeholders.all;
+
+    const series = [...new Set(
+      allItems
+        .filter(i => (cat === 'all' || i.categorie === cat) && (pers === 'all' || i.personne === pers))
+        .map(i => (i.serie || '').trim())
+        .filter(Boolean)
+    )].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
+
+    const labelAll = cat === 'lego' ? '📂 Tous thèmes LEGO' : (cat === 'santon' ? '📂 Toutes collections' : '📂 Toutes séries / thèmes');
+    selS.innerHTML = `<option value="all">${labelAll}</option>` + series.map(sr => `<option value="${esc(sr)}">${esc(sr)}</option>`).join('');
+    selS.value = series.includes(prev) ? prev : 'all';
+  }
 
   function renderItems() {
-    const cat = $('filter-categorie').value, pers = $('active-personne').value, colId = 'all', q = $('search-input').value.toLowerCase().trim();
+    const cat = $('filter-categorie').value;
+    const pers = $('active-personne').value;
+    const serieFilter = $('filter-serie').value || 'all';
+    const sortMode = $('filter-sort').value || 'serie_num';
+    const q = $('search-input').value.toLowerCase().trim();
+
     const list = allItems.filter(i => {
       if (cat !== 'all' && i.categorie !== cat) return false;
       if (pers !== 'all' && i.personne !== pers) return false;
-      
-      if (q && ![i.titre, i.serie, i.numero, i.auteur_marque, i.editeur, i.code_barre, i.notes].join(' ').toLowerCase().includes(q)) return false;
+      if (serieFilter !== 'all' && (i.serie || '').trim() !== serieFilter) return false;
+      if (q && ![i.titre, i.serie, i.numero, i.auteur_marque, i.editeur, i.annee, i.code_barre, i.notes].join(' ').toLowerCase().includes(q)) return false;
       return true;
     });
+
+    list.sort((a, b) => {
+      if (sortMode === 'serie_num') {
+        const sA = (a.serie || 'zzz').trim(), sB = (b.serie || 'zzz').trim();
+        const cmpS = sA.localeCompare(sB, 'fr', { numeric: true });
+        if (cmpS !== 0) return cmpS;
+        const nA = parseFloat(String(a.numero || '').replace(/[^0-9.]/g, ''));
+        const nB = parseFloat(String(b.numero || '').replace(/[^0-9.]/g, ''));
+        if (!isNaN(nA) && !isNaN(nB) && nA !== nB) return nA - nB;
+        return String(a.titre || '').localeCompare(String(b.titre || ''), 'fr', { numeric: true });
+      }
+      if (sortMode === 'titre') {
+        return String(a.titre || '').localeCompare(String(b.titre || ''), 'fr', { numeric: true });
+      }
+      if (sortMode === 'annee') {
+        return String(b.annee || '').localeCompare(String(a.annee || ''), 'fr', { numeric: true });
+      }
+      return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+    });
+
     const box = $('items-container');
     if (!list.length) { box.innerHTML = '<div class="empty-state"><p style="font-size:36px;">📦</p><p>Aucun objet trouvé. Appuyez sur <strong>+</strong> !</p></div>'; return; }
     const groups = {};
     list.forEach(i => {
-      
       const name = (CATS[i.categorie]?.icon || "") + " " + (CATS[i.categorie]?.label || i.categorie) + " — " + (i.personne || "Moi");
       (groups[name] = groups[name] || []).push(i);
     });
@@ -108,11 +158,15 @@
     box.querySelectorAll('.item-card').forEach(c => c.addEventListener('click', () => openDetail(c.dataset.id)));
   }
 
- ['filter-categorie', 'active-personne'].forEach(id => {
-  const el = $(id);
-  if (el) el.addEventListener('change', () => renderItems());
-});
-  
+  ['filter-categorie', 'active-personne'].forEach(id => {
+    const el = $(id);
+    if (el && el.addEventListener) el.addEventListener('change', () => { updateColFilter(); renderItems(); });
+  });
+  ['filter-serie', 'filter-sort'].forEach(id => {
+    const el = $(id);
+    if (el && el.addEventListener) el.addEventListener('change', renderItems);
+  });
+
   $('search-input').addEventListener('input', renderItems);
 
   $('btn-fab-add').addEventListener('click', () => {
