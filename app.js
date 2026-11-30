@@ -165,7 +165,8 @@
     const box = $('items-container');
     if (!list.length) { box.innerHTML = '<div class="empty-state"><p style="font-size:36px;">📦</p><p>Aucun objet trouvé. Appuyez sur <strong>+</strong> !</p></div>'; return; }
     box.innerHTML = `<div class="collection-group">` + list.map(i => {
-      const sub = i.serie ? esc(i.serie) : '';
+      const numBd = (i.categorie === 'bd' && i.numero) ? `Tome ${esc(i.numero)}` : '';
+      const sub = [i.serie ? esc(i.serie) : '', numBd].filter(Boolean).join(' • ');
       return `<div class="item-card" data-id="${i.id}"><div class="item-info"><h3>${esc(i.titre)}</h3>${sub ? `<p>${sub}</p>` : ''}</div></div>`;
     }).join('') + `</div>`;
     box.querySelectorAll('.item-card').forEach(c => c.addEventListener('click', () => openDetail(c.dataset.id)));
