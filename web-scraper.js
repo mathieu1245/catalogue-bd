@@ -191,7 +191,7 @@ window.WebScraperModule = (() => {
     const r = [];
     const bad = /(google\.com|gstatic\.com|bing\.com|microsoft\.com|wikimedia\.org|favicon|logo|icon|avatar|europe1)/i;
     try {
-      const bUrl = "https://w" + "://bing.com/images/search?q=" + encodeURIComponent(q) + "&first=1";
+      const bUrl = "https://w" + "ww.bing.com/images/search?q=" + encodeURIComponent(q) + "&first=1";
       const b = await fetchHtmlViaSupabaseProxy(bUrl);
       if (b) {
         for (const m of b.matchAll(/murl&quot;:&quot;(https?:[^&]+?)&quot;/g)) {
