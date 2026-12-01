@@ -195,7 +195,7 @@ window.WebScraperModule = (() => {
       const b = await fetchHtmlViaSupabaseProxy(bUrl);
       if (b) {
         for (const m of b.matchAll(/murl&quot;:&quot;(https?:[^&]+?)&quot;/g)) {
-          const u = m || "";
+          const u = m[1] || "";
           if (u && !bad.test(u) && !r.includes(u) && r.length < 9) r.push(u);
         }
       }
