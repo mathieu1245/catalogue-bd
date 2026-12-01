@@ -168,9 +168,13 @@
     const box = $('items-container');
     if (!list.length) { box.innerHTML = '<div class="empty-state"><p style="font-size:36px;">📦</p><p>Aucun objet trouvé. Appuyez sur <strong>+</strong> !</p></div>'; return; }
     box.innerHTML = `<div class="collection-group">` + list.map(i => {
+      const isDakarVeh = i.categorie === 'paris-dakar' && ['Camion', 'Voiture', 'Projet en cours'].includes(i.serie);
+      const cardTitle = isDakarVeh ? [i.editeur, i.titre].filter(Boolean).map(esc).join(' ') : esc(i.titre);
       const numBd = (i.categorie === 'bd' && i.numero) ? `Tome ${esc(i.numero)}` : '';
-      const sub = [i.serie ? esc(i.serie) : '', numBd].filter(Boolean).join(' • ');
-      return `<div class="item-card" data-id="${i.id}"><div class="item-info"><h3>${esc(i.titre)}</h3>${sub ? `<p>${sub}</p>` : ''}</div></div>`;
+      const sub = isDakarVeh
+        ? [i.annee ? esc(i.annee) : '', i.numero ? `N° ${esc(i.numero)}` : ''].filter(Boolean).join(' • ')
+        : [i.serie ? esc(i.serie) : '', numBd].filter(Boolean).join(' • ');
+      return `<div class="item-card" data-id="${i.id}"><div class="item-info"><h3>${cardTitle}</h3>${sub ? `<p>${sub}</p>` : ''}</div></div>`;
     }).join('') + `</div>`;
     box.querySelectorAll('.item-card').forEach(c => c.addEventListener('click', () => openDetail(c.dataset.id)));
   }
