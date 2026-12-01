@@ -316,7 +316,7 @@ $('form-add-item').addEventListener('submit', async (e) => {
   await loadData();
 });
 
-$('btn-edit-item').addEventListener('click', () => {
+$('btn-edit-item').addEventListener('click', () => { setTimeout(() => { if ($('item-serie-dakar')) $('item-serie-dakar').value = $('item-serie').value || ''; adaptForm(); }, 0);
   if (!currentDetailItem) return;
   const it = currentDetailItem;
   editingItemId = it.id;
