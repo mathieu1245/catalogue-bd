@@ -195,7 +195,7 @@ window.WebScraperModule = (() => {
       const h = await fetchHtmlViaSupabaseProxy(gUrl);
       if (h) {
         for (const m of h.matchAll(/\["(https?:[^"\\]+\.(?:jpg|jpeg|png|webp)[^"\\]*)",[0-9]+,[0-9]+\]/gi)) {
-          const u = (m || "").replace(/\\u003d/g, "=").replace(/\\u0026/g, "&");
+          const u = (m[1] || "").replace(/\\u003d/g, "=").replace(/\\u0026/g, "&");
           if (u && !bad.test(u) && !r.includes(u)) r.push(u);
           if (r.length >= 9) break;
         }
@@ -207,7 +207,7 @@ window.WebScraperModule = (() => {
         const b = await fetchHtmlViaSupabaseProxy(bUrl);
         if (b) {
           for (const m of b.matchAll(/murl&quot;:&quot;(https?:[^&]+?)&quot;/g)) {
-            const u = m || "";
+            const u = m[1] || "";
             if (u && !bad.test(u) && !r.includes(u) && r.length < 9) r.push(u);
           }
         }
