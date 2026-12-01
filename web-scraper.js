@@ -190,14 +190,13 @@ window.WebScraperModule = (() => {
     if (!q) return [];
     const r = [];
     try {
-      const apiUrl = "https://api.qwant.com/v3/search/images?count=12&q=" + encodeURIComponent(q) + "&t=images&safesearch=1&locale=fr_FR&device=desktop";
-      const jsonTxt = await fetchHtmlViaSupabaseProxy(apiUrl);
-      if (jsonTxt) {
-        const data = JSON.parse(jsonTxt);
-        const items = data?.data?.result?.items || [];
-        for (const it of items) {
-          const u = it?.thumbnail || it?.media;
-          if (u && !r.includes(u) && r.length < 9) r.push(u.startsWith("//") ? "https:" + u : u);
+      const url = "https://api.openverse.org/v1/images/?q=" + encodeURIComponent(q) + "&page_size=12";
+      const res = await fetch(url);
+      if (res.ok) {
+        const data = await res.json();
+        for (const it of (data?.results || [])) {
+          const u = it?.thumbnail || it?.url;
+          if (u && !r.includes(u) && r.length < 9) r.push(u);
         }
       }
     } catch (e) {}
