@@ -177,7 +177,7 @@
         : isDakarObj
           ? [i.editeur ? esc(i.editeur) : '', i.annee ? esc(i.annee) : ''].filter(Boolean).join(' • ')
           : (i.categorie === 'paris-dakar' && i.serie === 'Livres/Revue')
-            ? [i.numero ? `N° ${esc(i.numero)}` : '', i.annee ? esc(i.annee) : ''].filter(Boolean).join(' • ') || 'Livres/Revue'
+            ? [i.numero ? `N° ${esc(i.numero)}` : '', i.editeur ? esc(i.editeur) : ''].filter(Boolean).join(' • ') || 'Livres/Revue'
             : [i.serie ? esc(i.serie) : '', numBd].filter(Boolean).join(' • ');
       return `<div class="item-card" data-id="${i.id}"><div class="item-info"><h3>${cardTitle}</h3>${sub ? `<p>${sub}</p>` : ''}</div></div>`;
     }).join('') + `</div>`;
