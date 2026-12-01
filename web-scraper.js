@@ -190,38 +190,18 @@ window.WebScraperModule = (() => {
     if (!q) return [];
     const r = [];
     const bad = /(logo|icon|flag|map|carte|svg|commons-logo|wikidata|symbol)/i;
-    const words = q.replace(/Paris Dakar/gi, "Dakar").replace(/Trucks/gi, "").replace(/\b(19|20)\d{2}\b/g, "").replace(/\s+/g, " ").trim();
-    const parts = words.split(" ").filter(Boolean);
-    const queries = [words];
-    if (parts.length > 2) queries.push(parts + " Dakar");
-
-    for (const query of queries) {
-      if (r.length >= 9) break;
-      try {
-        const ov = "https://api.openverse.org/v1/images/?q=" + encodeURIComponent(query) + "&page_size=12";
-        const res = await fetch(ov);
-        if (res.ok) {
-          const data = await res.json();
-          for (const it of (data?.results || [])) {
-            const u = it?.thumbnail || it?.url;
-            if (u && !bad.test(u) && !r.includes(u) && r.length < 9) r.push(u);
-          }
+    const shortQ = q.replace(/Paris Dakar/gi, "Dakar").replace(/\b(19|20)\d{2}\b/g, "").replace(/\s+/g, " ").trim();
+    try {
+      const wm = "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=" + encodeURIComponent("filetype:bitmap " + shortQ) + "&gsrnamespace=6&gsrlimit=9&prop=imageinfo&iiprop=url&iiurlwidth=400&format=json&origin=*";
+      const res = await fetch(wm);
+      if (res.ok) {
+        const data = await res.json();
+        for (const p of Object.values(data?.query?.pages || {})) {
+          const u = p?.imageinfo?.at(0)?.thumburl || p?.imageinfo?.at(0)?.url;
+          if (u && !bad.test(u) && !r.includes(u) && r.length < 9) r.push(u);
         }
-      } catch (e) {}
-      if (r.length < 6) {
-        try {
-          const wm = "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=" + encodeURIComponent("filetype:bitmap " + query) + "&gsrnamespace=6&gsrlimit=10&prop=imageinfo&iiprop=url&iiurlwidth=400&format=json&origin=*";
-          const res2 = await fetch(wm);
-          if (res2.ok) {
-            const d2 = await res2.json();
-            for (const p of Object.values(d2?.query?.pages || {})) {
-              const u = p?.imageinfo?.at(0)?.thumburl || p?.imageinfo?.at(0)?.url;
-              if (u && !bad.test(u) && !r.includes(u) && r.length < 9) r.push(u);
-            }
-          }
-        } catch (e) {}
       }
-    }
+    } catch (e) {}
     return r.slice(0, 9);
   }
   return { scrapeProductUrl, searchEscoffier, searchDakarPhotos };
