@@ -189,14 +189,20 @@ window.WebScraperModule = (() => {
     q = String(q || "").trim();
     if (!q) return [];
     const r = [];
-    const bad = /(google\.com|gstatic\.com|bing\.com|microsoft\.com|wikimedia\.org|favicon|logo|icon|avatar|europe1)/i;
+    const bad = /(coloriage|dessin|clipart|favicon|logo|icon|avatar|europe1)/i;
     try {
-      const bUrl = "https://w" + "ww.bing.com/images/search?q=" + encodeURIComponent(q) + "&first=1";
+      const bUrl = "https://w" + "://bing.com/images/search?q=" + encodeURIComponent(q) + "&qft=+filterui:photo-photo&first=1";
       const b = await fetchHtmlViaSupabaseProxy(bUrl);
       if (b) {
-        for (const m of b.matchAll(/murl&quot;:&quot;(https?:[^&]+?)&quot;/g)) {
-          const u = m[1] || "";
-          if (u && !bad.test(u) && !r.includes(u) && r.length < 9) r.push(u);
+        for (const m of b.matchAll(new RegExp("https:"+String.fromCharCode(47,47)+"tse[0-9]\\.mm\\.bing\\.net"+String.fromCharCode(47)+"th\\?id=[^\"&\\s]+","g"))) {
+          const u = m.replace(/&amp;/g, "&");
+          if (u && !r.includes(u) && r.length < 9) r.push(u);
+        }
+        if (r.length < 4) {
+          for (const m of b.matchAll(/murl&quot;:&quot;(https?:[^&]+?)&quot;/g)) {
+            const u = m || "";
+            if (u && !bad.test(u) && !r.includes(u) && r.length < 9) r.push(u);
+          }
         }
       }
     } catch (e) {}
