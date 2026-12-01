@@ -189,30 +189,17 @@ window.WebScraperModule = (() => {
     q = String(q || "").trim();
     if (!q) return [];
     const r = [];
-    const bad = /(google\.com|gstatic\.com|bing\.com|microsoft\.com|wikimedia\.org|favicon|logo|icon|avatar|tour-eiffel|eiffel)/i;
+    const bad = /(google\.com|gstatic\.com|bing\.com|microsoft\.com|wikimedia\.org|favicon|logo|icon|avatar|europe1)/i;
     try {
-      const gUrl = "https://www.google.com/search?tbm=isch&hl=fr&gl=fr&q=" + encodeURIComponent(q);
-      const h = await fetchHtmlViaSupabaseProxy(gUrl);
-      if (h) {
-        for (const m of h.matchAll(/\["(https?:[^"\\]+\.(?:jpg|jpeg|png|webp)[^"\\]*)",[0-9]+,[0-9]+\]/gi)) {
-          const u = (m[1] || "").replace(/\\u003d/g, "=").replace(/\\u0026/g, "&");
-          if (u && !bad.test(u) && !r.includes(u)) r.push(u);
-          if (r.length >= 9) break;
+      const bUrl = "https://w" + "://bing.com/images/search?q=" + encodeURIComponent(q) + "&first=1";
+      const b = await fetchHtmlViaSupabaseProxy(bUrl);
+      if (b) {
+        for (const m of b.matchAll(/murl&quot;:&quot;(https?:[^&]+?)&quot;/g)) {
+          const u = m || "";
+          if (u && !bad.test(u) && !r.includes(u) && r.length < 9) r.push(u);
         }
       }
     } catch (e) {}
-    if (r.length < 3) {
-      try {
-        const bUrl = "https://www.bing.com/images/search?q=" + encodeURIComponent(q) + "&first=1";
-        const b = await fetchHtmlViaSupabaseProxy(bUrl);
-        if (b) {
-          for (const m of b.matchAll(/murl&quot;:&quot;(https?:[^&]+?)&quot;/g)) {
-            const u = m[1] || "";
-            if (u && !bad.test(u) && !r.includes(u) && r.length < 9) r.push(u);
-          }
-        }
-      } catch (e) {}
-    }
     return r.slice(0, 9);
   }
   return { scrapeProductUrl, searchEscoffier, searchDakarPhotos };
