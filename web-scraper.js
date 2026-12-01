@@ -69,7 +69,7 @@ window.WebScraperModule = (() => {
     }
 
     ScannerModule.setStatus('Recherche Santons Escoffier "' + q + '"...', 'searching');
-    const searchUrl = 'https://' + host + '/catalogsearch/result/?q=' + encodeURIComponent(q);
+    const searchUrl = 'https://www.' + host + '/catalogsearch/result/?q=' + encodeURIComponent(q);
     const html = await fetchHtmlViaSupabaseProxy(searchUrl);
     if (!html) return [];
 
@@ -93,7 +93,7 @@ window.WebScraperModule = (() => {
       const ref = refMatch ? refMatch.at(1).trim() : (/^\d{4}$/.test(q) ? q : '');
       const parsed = parseEscoffierTitle(rawName, ref);
       let imgUrl = imgEl?.getAttribute('src') || imgEl?.getAttribute('data-src') || '';
-      if (imgUrl && !/^https?:\/\//i.test(imgUrl)) imgUrl = 'https://' + host + imgUrl;
+      if (imgUrl && !/^https?:\/\//i.test(imgUrl)) imgUrl = 'https://www.' + host + imgUrl;
       results.push({
         source: 'Santons Escoffier',
         titre: parsed.titre,
@@ -177,7 +177,7 @@ window.WebScraperModule = (() => {
 
   async function scrapeProductUrl(url, category = 'santon') {
     const cleanUrl = String(url || '').trim();
-    if (!/^https?:\/\//i.test(cleanUrl)) throw new Error('URL invalide (doit commencer par https://)');
+    if (!/^https?:\/\//i.test(cleanUrl)) throw new Error('URL invalide (doit commencer par https://www.)');
     ScannerModule.setStatus('Extraction des données depuis le lien...', 'searching');
     const html = await fetchHtmlViaSupabaseProxy(cleanUrl);
     if (!html) throw new Error('Impossible de récupérer la page via le proxy Supabase.');
