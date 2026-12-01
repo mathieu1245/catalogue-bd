@@ -190,7 +190,7 @@ window.WebScraperModule = (() => {
     if (!q) return [];
     const r = [];
     try {
-      const apiUrl = "https://a://qwant.com/v3/search/images?count=12&q=" + encodeURIComponent(q) + "&t=images&safesearch=1&locale=fr_FR&device=desktop";
+      const apiUrl = "https://api.qwant.com/v3/search/images?count=12&q=" + encodeURIComponent(q) + "&t=images&safesearch=1&locale=fr_FR&device=desktop";
       const jsonTxt = await fetchHtmlViaSupabaseProxy(apiUrl);
       if (jsonTxt) {
         const data = JSON.parse(jsonTxt);
