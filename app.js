@@ -168,7 +168,7 @@
     const box = $('items-container');
     if (!list.length) { box.innerHTML = '<div class="empty-state"><p style="font-size:36px;">📦</p><p>Aucun objet trouvé. Appuyez sur <strong>+</strong> !</p></div>'; return; }
     box.innerHTML = `<div class="collection-group">` + list.map(i => {
-      const isDakarVeh = i.categorie === 'paris-dakar' && ['Camion', 'Voiture', 'Projet en cours'].includes(i.serie);
+      const isDakarVeh = i.categorie === 'paris-dakar' && ['Camion', 'Voiture', 'Décalcomanie', 'Projet en cours'].includes(i.serie);
       const cardTitle = isDakarVeh ? [i.editeur, i.titre].filter(Boolean).map(esc).join(' ') : esc(i.titre);
       const numBd = (i.categorie === 'bd' && i.numero) ? `Tome ${esc(i.numero)}` : '';
       const sub = isDakarVeh
