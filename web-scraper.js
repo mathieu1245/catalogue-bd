@@ -191,7 +191,7 @@ window.WebScraperModule = (() => {
     const r = [];
     const bad = /(google\.com|gstatic\.com|bing\.com|microsoft\.com|wikimedia\.org|favicon|logo|icon|avatar|tour-eiffel|eiffel)/i;
     try {
-      const gUrl = "https://://google.com/search?tbm=isch&hl=fr&gl=fr&q=" + encodeURIComponent(q);
+      const gUrl = "https://www.google.com/search?tbm=isch&hl=fr&gl=fr&q=" + encodeURIComponent(q);
       const h = await fetchHtmlViaSupabaseProxy(gUrl);
       if (h) {
         for (const m of h.matchAll(/\["(https?:[^"\\]+\.(?:jpg|jpeg|png|webp)[^"\\]*)",[0-9]+,[0-9]+\]/gi)) {
@@ -203,7 +203,7 @@ window.WebScraperModule = (() => {
     } catch (e) {}
     if (r.length < 3) {
       try {
-        const bUrl = "https://://bing.com/images/search?q=" + encodeURIComponent(q) + "&first=1";
+        const bUrl = "https://www.bing.com/images/search?q=" + encodeURIComponent(q) + "&first=1";
         const b = await fetchHtmlViaSupabaseProxy(bUrl);
         if (b) {
           for (const m of b.matchAll(/murl&quot;:&quot;(https?:[^&]+?)&quot;/g)) {
