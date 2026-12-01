@@ -189,23 +189,33 @@ window.WebScraperModule = (() => {
     q = String(q || "").trim();
     if (!q) return [];
     const r = [];
-    const bad = /(coloriage|dessin|clipart|favicon|logo|icon|avatar|europe1)/i;
+    const bad = /(logo|icon|flag|map|carte|svg|commons-logo|wikidata|symbol)/i;
+    const cleanQ = q.replace(/Paris Dakar/gi, "Dakar Rally").trim();
     try {
-      const bUrl = "https://w" + "ww.bing.com/images/search?q=" + encodeURIComponent(q) + "&qft=+filterui:photo-photo&first=1";
-      const b = await fetchHtmlViaSupabaseProxy(bUrl);
-      if (b) {
-        for (const m of b.matchAll(new RegExp("https:"+String.fromCharCode(47,47)+"tse[0-9]\\.mm\\.bing\\.net"+String.fromCharCode(47)+"th\\?id=[^\"&\\s]+","g"))) {
-          const u = m.replace(/&amp;/g, "&");
-          if (u && !r.includes(u) && r.length < 9) r.push(u);
-        }
-        if (r.length < 4) {
-          for (const m of b.matchAll(/murl&quot;:&quot;(https?:[^&]+?)&quot;/g)) {
-            const u = m.at(1) || "";
-            if (u && !bad.test(u) && !r.includes(u) && r.length < 9) r.push(u);
-          }
+      const wm = "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=" + encodeURIComponent("filetype:bitmap " + cleanQ) + "&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url&iiurlwidth=400&format=json&origin=*";
+      const res1 = await fetch(wm);
+      if (res1.ok) {
+        const d1 = await res1.json();
+        for (const p of Object.values(d1?.query?.pages || {})) {
+          const u = p?.imageinfo?.at(0)?.thumburl || p?.imageinfo?.at(0)?.url;
+          if (u && !bad.test(u) && !r.includes(u)) r.push(u);
         }
       }
     } catch (e) {}
+    for (const lang of ["fr", "en"]) {
+      if (r.length >= 9) break;
+      try {
+        const wp = "https://" + lang + ".wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=" + encodeURIComponent(lang === "fr" ? q : cleanQ) + "&gsrlimit=8&prop=pageimages&pithumbsize=400&format=json&origin=*";
+        const res2 = await fetch(wp);
+        if (res2.ok) {
+          const d2 = await res2.json();
+          for (const p of Object.values(d2?.query?.pages || {})) {
+            const u = p?.thumbnail?.source;
+            if (u && !bad.test(u) && !r.includes(u)) r.push(u);
+          }
+        }
+      } catch (e) {}
+    }
     return r.slice(0, 9);
   }
   return { scrapeProductUrl, searchEscoffier, searchDakarPhotos };
