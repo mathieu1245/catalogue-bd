@@ -189,33 +189,18 @@ window.WebScraperModule = (() => {
     q = String(q || "").trim();
     if (!q) return [];
     const r = [];
-    const bad = /(logo|icon|flag|map|carte|svg|commons-logo|wikidata|symbol)/i;
-    const cleanQ = q.replace(/Paris Dakar/gi, "Dakar Rally").trim();
     try {
-      const wm = "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=" + encodeURIComponent("filetype:bitmap " + cleanQ) + "&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url&iiurlwidth=400&format=json&origin=*";
-      const res1 = await fetch(wm);
-      if (res1.ok) {
-        const d1 = await res1.json();
-        for (const p of Object.values(d1?.query?.pages || {})) {
-          const u = p?.imageinfo?.at(0)?.thumburl || p?.imageinfo?.at(0)?.url;
-          if (u && !bad.test(u) && !r.includes(u)) r.push(u);
+      const apiUrl = "https://://qwant.com/v3/search/images?count=12&q=" + encodeURIComponent(q) + "&t=images&safesearch=1&locale=fr_FR&device=desktop";
+      const jsonTxt = await fetchHtmlViaSupabaseProxy(apiUrl);
+      if (jsonTxt) {
+        const data = JSON.parse(jsonTxt);
+        const items = data?.data?.result?.items || [];
+        for (const it of items) {
+          const u = it?.thumbnail || it?.media;
+          if (u && !r.includes(u) && r.length < 9) r.push(u.startsWith("//") ? "https:" + u : u);
         }
       }
     } catch (e) {}
-    for (const lang of ["fr", "en"]) {
-      if (r.length >= 9) break;
-      try {
-        const wp = "https://" + lang + ".wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=" + encodeURIComponent(lang === "fr" ? q : cleanQ) + "&gsrlimit=8&prop=pageimages&pithumbsize=400&format=json&origin=*";
-        const res2 = await fetch(wp);
-        if (res2.ok) {
-          const d2 = await res2.json();
-          for (const p of Object.values(d2?.query?.pages || {})) {
-            const u = p?.thumbnail?.source;
-            if (u && !bad.test(u) && !r.includes(u)) r.push(u);
-          }
-        }
-      } catch (e) {}
-    }
     return r.slice(0, 9);
   }
   return { scrapeProductUrl, searchEscoffier, searchDakarPhotos };
