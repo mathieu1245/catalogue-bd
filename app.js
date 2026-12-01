@@ -169,11 +169,14 @@
     if (!list.length) { box.innerHTML = '<div class="empty-state"><p style="font-size:36px;">📦</p><p>Aucun objet trouvé. Appuyez sur <strong>+</strong> !</p></div>'; return; }
     box.innerHTML = `<div class="collection-group">` + list.map(i => {
       const isDakarVeh = i.categorie === 'paris-dakar' && ['Camion', 'Voiture', 'Décalcomanie', 'Projet en cours'].includes(i.serie);
+      const isDakarObj = i.categorie === 'paris-dakar' && i.serie === 'Objets';
       const cardTitle = isDakarVeh ? [i.editeur, i.titre].filter(Boolean).map(esc).join(' ') : esc(i.titre);
       const numBd = (i.categorie === 'bd' && i.numero) ? `Tome ${esc(i.numero)}` : '';
       const sub = isDakarVeh
         ? [i.annee ? esc(i.annee) : '', i.numero ? `N° ${esc(i.numero)}` : ''].filter(Boolean).join(' • ')
-        : [i.serie ? esc(i.serie) : '', numBd].filter(Boolean).join(' • ');
+        : isDakarObj
+          ? [i.editeur ? esc(i.editeur) : '', i.annee ? esc(i.annee) : ''].filter(Boolean).join(' • ')
+          : [i.serie ? esc(i.serie) : '', numBd].filter(Boolean).join(' • ');
       return `<div class="item-card" data-id="${i.id}"><div class="item-info"><h3>${cardTitle}</h3>${sub ? `<p>${sub}</p>` : ''}</div></div>`;
     }).join('') + `</div>`;
     box.querySelectorAll('.item-card').forEach(c => c.addEventListener('click', () => openDetail(c.dataset.id)));
@@ -352,17 +355,17 @@ function openDetail(id) {
   const i = allItems.find(x => x.id === id);
   if (!i) return;
   currentDetailItem = i;
-  const m = CATS[i.categorie] || CATS.bd;
+  const baseM = CATS[i.categorie] || CATS.bd, dm = i.categorie === 'paris-dakar' ? DAKAR_SUBCATS[i.serie] : null, m = dm ? { ...baseM, author: dm.author, editor: dm.editor, ref: dm.ref } : baseM;
   if ($('detail-title')) $('detail-title').textContent = i.titre || 'Détails';
   const photoHtml = i.photo_url ? '<div style="text-align:center;margin-bottom:14px;"><img src="' + esc(i.photo_url) + '" alt="" style="max-width:100%;max-height:260px;border-radius:10px;object-fit:contain;box-shadow:0 2px 10px rgba(0,0,0,0.12);"></div>' : '';
   $('detail-body').innerHTML =
     photoHtml +
     '<p><strong>Catégorie :</strong> ' + m.label + '</p>' +
-    (i.serie ? '<p><strong>Série :</strong> ' + esc(i.serie) + '</p>' : '') +
+    (i.serie ? '<p><strong>' + (i.categorie === 'paris-dakar' ? 'Sous-catégorie' : 'Série') + ' :</strong> ' + esc(i.serie) + '</p>' : '') +
     (i.numero ? '<p><strong>Numéro :</strong> #' + esc(i.numero) + '</p>' : '') +
     (i.auteur_marque ? '<p><strong>' + m.author + ' :</strong> ' + esc(i.auteur_marque) + '</p>' : '') +
     (i.editeur ? '<p><strong>' + m.editor + ' :</strong> ' + esc(i.editeur) + '</p>' : '') +
-    (i.annee ? '<p><strong>Année :</strong> ' + esc(i.annee) + '</p>' : '') +
+    (i.annee ? '<p><strong>' + (dm?.annee || 'Année') + ' :</strong> ' + esc(i.annee) + '</p>' : '') +
     (i.code_barre ? '<p><strong>' + m.ref + ' :</strong> ' + esc(i.code_barre) + '</p>' : '') +
     (i.notes ? '<p><strong>Notes :</strong> ' + esc(i.notes) + '</p>' : '');
   $('modal-detail').classList.add('active');
