@@ -204,5 +204,41 @@ window.WebScraperModule = (() => {
     } catch (e) {}
     return r.slice(0, 9);
   }
-  return { scrapeProductUrl, searchEscoffier, searchDakarPhotos };
+  async function searchDakarDantan(year, model, num) {
+    const base = "https://www.dakardantan.com";
+    const imgs = [];
+    const y = String(year || "").trim();
+    const n = String(num || "").trim();
+    const m = String(model || "").trim().toLowerCase();
+    try {
+      const targetUrl = (y && parseInt(y, 10) >= 1979 && parseInt(y, 10) <= 1985)
+        ? base + "/paris-dakar-" + y + "/engages.html"
+        : base + "/recherche.html?recherche=" + encodeURIComponent([model, num, year].filter(Boolean).join(" "));
+      const html = await fetchHtmlViaSupabaseProxy(targetUrl);
+      if (html) {
+        const doc = new DOMParser().parseFromString(html, "text/html");
+        const links = Array.from(doc.querySelectorAll("a[href]")).filter(a => {
+          const href = a.getAttribute("href") || "";
+          const txt = (a.textContent + " " + href).toLowerCase();
+          if (!href.includes(".html") || href.includes("engages") || href.includes("classement")) return false;
+          if (n && new RegExp("\\b" + n.replace(/[^0-9a-z]/gi, "") + "\\b").test(txt)) return true;
+          if (m && m.split(/\s+/).some(w => w.length > 2 && txt.includes(w))) return true;
+          return false;
+        }).slice(0, 4);
+        for (const a of links) {
+          const href = a.getAttribute("href");
+          const pageUrl = href.startsWith("http") ? href : base + (href.startsWith("/") ? "" : "/") + href;
+          const subHtml = await fetchHtmlViaSupabaseProxy(pageUrl);
+          if (subHtml) {
+            for (const match of subHtml.matchAll(/images\/vehicule\/[^"\x27\s]+\.(?:jpg|jpeg|png)/gi)) {
+              const imgUrl = base + "/" + match.at(0);
+              if (!imgs.includes(imgUrl)) imgs.push(imgUrl);
+            }
+          }
+        }
+      }
+    } catch (e) {}
+    return imgs.slice(0, 6);
+  }
+  return { scrapeProductUrl, searchEscoffier, searchDakarPhotos, searchDakarDantan };
 })();
