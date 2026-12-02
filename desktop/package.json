@@ -1,7 +1,7 @@
 {
   "name": "ma-collection",
   "version": "1.0.0",
-  "description": "Ma Collection - BD, LEGO, Santons, Véhicules & Paris-Dakar",
+  "description": "Ma Collection - BD, LEGO, Santons, V\u00e9hicules & Paris-Dakar",
   "main": "main.js",
   "scripts": {
     "build:mac": "electron-builder --mac dmg",
@@ -10,9 +10,24 @@
   "build": {
     "appId": "io.github.mathieu1245.cataloguebd",
     "productName": "Ma Collection",
-    "directories": { "output": "dist" },
-    "mac": { "target": ["dmg"], "category": "public.app-category.lifestyle" },
-    "win": { "target": ["nsis"] }
+    "directories": {
+      "output": "dist"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.lifestyle"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "files": [
+      "main.js",
+      "package.json"
+    ]
   },
   "devDependencies": {
     "electron": "^33.2.0",
