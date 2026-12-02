@@ -17,12 +17,15 @@
       "target": [
         "dmg"
       ],
-      "category": "public.app-category.lifestyle"
+      "category": "public.app-category.lifestyle",
+      "identity": "-",
+      "icon": "../icon-512.png"
     },
     "win": {
       "target": [
         "nsis"
-      ]
+      ],
+      "icon": "../icon-512.png"
     },
     "files": [
       "main.js",
