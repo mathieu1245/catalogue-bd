@@ -173,9 +173,12 @@
     box.innerHTML = `<div class="collection-group">` + list.map(i => {
       const isDakarVeh = i.categorie === 'paris-dakar' && ['Camion', 'Voiture', 'Décalcomanie', 'Projet en cours'].includes(i.serie);
       const isDakarObj = i.categorie === 'paris-dakar' && i.serie === 'Objets';
-      const cardTitle = isDakarVeh ? [i.editeur, i.titre].filter(Boolean).map(esc).join(' ') : esc(i.titre);
+      const isPubVeh = i.categorie === 'vehicule';
+      const cardTitle = (isDakarVeh || isPubVeh) ? [i.editeur, i.titre].filter(Boolean).map(esc).join(' ') : esc(i.titre);
       const numBd = (i.categorie === 'bd' && i.numero) ? `Tome ${esc(i.numero)}` : '';
-      const sub = isDakarVeh
+      const sub = isPubVeh
+        ? [i.code_barre ? esc(i.code_barre) : '', i.annee ? esc(i.annee) : '', i.numero ? esc(i.numero) : '', i.auteur_marque ? esc(i.auteur_marque) : ''].filter(Boolean).join(' • ')
+        : isDakarVeh
         ? [i.annee ? esc(i.annee) : '', i.numero ? `N° ${esc(i.numero)}` : ''].filter(Boolean).join(' • ')
         : isDakarObj
           ? [i.editeur ? esc(i.editeur) : '', i.annee ? esc(i.annee) : ''].filter(Boolean).join(' • ')
