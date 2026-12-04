@@ -58,8 +58,22 @@
     allPartages = shRes.data || [];
 
     if (allPersonnes.length === 0 && allItems.length === 0) {
-      const { data: inserted } = await sb.from("personnes").insert([{ user_id: currentUser.id, nom: "Moi" }]).select();
-      if (inserted) allPersonnes = inserted;
+      const mw = document.getElementById("modal-welcome-prenom");
+      const fw = document.getElementById("form-welcome-prenom");
+      if (mw && fw) {
+        mw.classList.add("active");
+        fw.onsubmit = async (e) => {
+          e.preventDefault();
+          const prenom = document.getElementById("welcome-prenom-input").value.trim();
+          if (!prenom) return;
+          const { error } = await sb.from("personnes").insert([{ user_id: currentUser.id, nom: prenom }]);
+          if (error) { alert("Erreur : " + error.message); return; }
+          localStorage.setItem("selected_personne", prenom);
+          mw.classList.remove("active");
+          await loadData();
+        };
+        return;
+      }
     }
 
     const personnes = [...new Set(allPersonnes.map(p => p.nom).filter(Boolean))];
