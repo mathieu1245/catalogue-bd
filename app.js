@@ -550,14 +550,9 @@ function renderPartagesList() {
   } else {
     html += mine.map(p => {
       const cLabel = (CATS[p.categorie]?.icon || "") + " " + (CATS[p.categorie]?.label || p.categorie);
-      const mailSubj = encodeURIComponent("Ma Collection : accès partagé (" + (CATS[p.categorie]?.label || p.categorie) + ")");
-      const mailBody = encodeURIComponent("Bonjour,\n\nJe viens de te partager ma collection \"" + (CATS[p.categorie]?.label || p.categorie) + "\" en lecture seule sur l'application Ma Collection.\n\nConnecte-toi avec ton adresse (" + p.shared_with_email + ") sur :\nhttps://github.io bientôt !");
-      return `<div class="detail-row" style="justify-content:space-between;align-items:center;gap:6px;">
-        <div style="min-width:0;flex:1;"><strong>${esc(cLabel)}</strong><br><small style="color:#636366;word-break:break-all;">${esc(p.shared_with_email)}</small></div>
-        <div style="display:flex;gap:6px;">
-          <a href="mailto:${esc(p.shared_with_email)}?subject=${mailSubj}&body=${mailBody}" style="padding:5px 9px;background:#eef6ff;color:#007aff;border-radius:6px;text-decoration:none;font-size:13px;font-weight:600;">✉️ Prévenir</a>
-          <button type="button" class="btn-danger btn-del-sh" data-id="${esc(p.id)}" style="padding:5px 9px;border:none;border-radius:6px;cursor:pointer;">Retirer</button>
-        </div>
+      return `<div class="detail-row" style="justify-content:space-between;align-items:center;">
+        <div><strong>${esc(cLabel)}</strong><br><small style="color:#636366;">Partagé avec : ${esc(p.shared_with_email)}</small></div>
+        <button type="button" class="btn-danger btn-del-sh" data-id="${esc(p.id)}" style="padding:4px 10px;border:none;border-radius:6px;cursor:pointer;">Retirer</button>
       </div>`;
     }).join("");
   }
