@@ -574,6 +574,13 @@ function renderPartagesList() {
   });
 }
 
+document.addEventListener("click", (e) => {
+  if (e.target.closest("#btn-manage-partages")) {
+    if (typeof renderPartagesList === "function") renderPartagesList();
+    const m = document.getElementById("modal-partages");
+    if (m) m.classList.add("active");
+  }
+});
 initAuth();
 
 })();
