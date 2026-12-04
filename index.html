@@ -10,6 +10,13 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="stylesheet" href="style.css">
+  <div id="modal-partages" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>🔗 Partager une collection</h2>
+        <button type="button" class="btn-close" data-close="modal-partages">×</button>
+      </div>
+
   
   
   
@@ -57,7 +64,7 @@
           <option value="titre">🔤 Tri : Titre / Nom (A→Z)</option>
         </select>
         <button type="button" id="btn-manage-personnes" class="btn-manage" style="margin:0;">Gérer les personnes</button>
-      <button type=\"button\" id=\"btn-manage-partages\" class=\"btn-secondary\" style=\"padding:6px 10px;border-radius:8px;cursor:pointer;\">🔗 Partager</button>
+      <button type="button" id="btn-manage-partages" class="btn-manage" style="margin:0;">🔗 Partager</button>
       </div>
       
     </header>
@@ -148,14 +155,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@ericblade/quagga2@1.8.4/dist/quagga.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/umd/zxing-browser.min.js"></script>
-  <script src="scanner.js?v=1796409145"></script><script src="bd.js?v=1796409145"></script><script src="lego.js?v=1796409145"></script><script src="web-scraper.js?v=1796409145"></script><script src="app.js?v=1796409145"></script>
+  <script src="scanner.js?v=1796409229"></script><script src="bd.js?v=1796409229"></script><script src="lego.js?v=1796409229"></script><script src="web-scraper.js?v=1796409229"></script><script src="app.js?v=1796409229"></script>
 
-  <div id="modal-partages" class="modal">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h2>🔗 Partager une collection</h2>
-        <button type="button" class="btn-close" data-close="modal-partages">×</button>
-      </div>
       <div class="modal-body">
         <p style="font-size:13px;color:#636366;margin-top:0;">Partagez une catégorie en <strong>lecture seule</strong> avec un autre compte utilisateur.</p>
         <form id="form-add-partage" style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;">
