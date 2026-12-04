@@ -369,7 +369,7 @@ function openDetail(id) {
     photoHtml +
     '<p><strong>Catégorie :</strong> ' + m.label + '</p>' +
     (i.serie ? '<p><strong>' + (i.categorie === 'paris-dakar' ? 'Sous-catégorie' : 'Série') + ' :</strong> ' + esc(i.serie) + '</p>' : '') +
-    (i.numero ? '<p><strong>Numéro :</strong> #' + esc(i.numero) + '</p>' : '') +
+    (i.numero ? '<p><strong>' + (dm?.num || m.num || 'Numéro') + ' :</strong> ' + (i.categorie === 'vehicule' ? '' : '#') + esc(i.numero) + '</p>' : '') +
     (i.auteur_marque ? '<p><strong>' + m.author + ' :</strong> ' + esc(i.auteur_marque) + '</p>' : '') +
     (i.editeur ? '<p><strong>' + m.editor + ' :</strong> ' + esc(i.editeur) + '</p>' : '') +
     (i.annee ? '<p><strong>' + (dm?.annee || 'Année') + ' :</strong> ' + esc(i.annee) + '</p>' : '') +
