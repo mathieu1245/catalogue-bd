@@ -73,8 +73,8 @@
     const itemPers = $('item-personne');
     if (itemPers && itemPers.tagName === 'SELECT') {
       const cur = itemPers.value;
-      itemPers.innerHTML = personnes.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
-      if (personnes.includes(cur)) itemPers.value = cur;
+      itemPers.innerHTML = listP.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+      itemPers.value = listP.includes(cur) ? cur : listP.at(0);
     }
 
     updateColFilter();
@@ -212,7 +212,7 @@
     $('scan-status').className = 'scan-status';
     const activeCat = $('filter-categorie').value; const activePers = $('active-personne').value; if (activePers !== 'all') $('item-personne').value = activePers;
     if (activeCat !== 'all') $('item-categorie').value = activeCat;
-    adaptForm();
+    adaptForm(); document.querySelectorAll("#form-add-item [required]").forEach(el => { if (el.offsetParent === null) el.removeAttribute("required"); });
     $('modal-add').classList.add('active');
   });
 
@@ -303,7 +303,7 @@ $('form-add-item').addEventListener('submit', async (e) => {
   e.preventDefault();
   const payload = {
     categorie: $('item-categorie').value,
-    personne: $('item-personne').value.trim() || 'Moi',
+    personne: ($('item-personne').value || $('active-personne').value || 'Moi').trim(),
     titre: $('item-titre').value.trim(),
     serie: $('item-serie').value.trim(),
     numero: $('item-numero').value.trim(),
