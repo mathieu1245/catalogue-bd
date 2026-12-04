@@ -2,7 +2,7 @@
   const cfg = window.APP_CONFIG || {};
   if (!cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) { alert('Configurez config.js'); return; }
   const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
-  let currentUser = null, allPersonnes = [], allItems = [], isSignUpMode = false, currentDetailItem = null, editingItemId = null;
+  let currentUser = null, allPersonnes = [], allItems = [], allPartages = [], isSignUpMode = false, currentDetailItem = null, editingItemId = null;
   const $ = (id) => document.getElementById(id) || { addEventListener:()=>{}, style:{}, value:"all", options:[], innerHTML:"" };
   const esc = (s) => String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 
@@ -48,12 +48,14 @@
   $('btn-logout').addEventListener('click', () => sb.auth.signOut());
 
   async function loadData() {
-    let [pRes, iRes] = await Promise.all([
+    let [pRes, iRes, shRes] = await Promise.all([
       sb.from("personnes").select("*").order("nom"),
-      sb.from("items").select("*").order("created_at", { ascending: false })
+      sb.from("items").select("*").order("created_at", { ascending: false }),
+      sb.from("partages").select("*").order("created_at", { ascending: false })
     ]);
     allPersonnes = pRes.data || [];
     allItems = iRes.data || [];
+    allPartages = shRes.data || [];
 
     if (allPersonnes.length === 0 && allItems.length === 0) {
       const { data: inserted } = await sb.from("personnes").insert([{ user_id: currentUser.id, nom: "Moi" }]).select();
@@ -90,7 +92,7 @@
     const selS = $('filter-serie');
     if (!selS || !selS.options) return;
 
-    const myItems = allItems.filter(i => samePerson(i.personne, pers));
+    const myItems = allItems.filter(i => samePerson(i.personne, pers) || (currentUser && i.user_id && i.user_id !== currentUser.id));
     if (selC && selC.options) {
       const prevC = selC.value || 'all';
       const usedCats = [...new Set(myItems.map(i => i.categorie).filter(Boolean))];
@@ -139,7 +141,8 @@
     const q = $('search-input').value.toLowerCase().trim();
 
     const list = allItems.filter(i => {
-      if (!samePerson(i.personne, pers)) return false;
+      const isShared = currentUser && i.user_id && i.user_id !== currentUser.id;
+      if (!isShared && !samePerson(i.personne, pers)) return false;
       if (cat !== 'all' && i.categorie !== cat) return false;
       if (serieFilter !== 'all' && (i.serie || '').trim() !== serieFilter) return false;
       if (q && ![i.titre, i.serie, i.numero, i.auteur_marque, i.editeur, i.annee, i.code_barre, i.notes].join(' ').toLowerCase().includes(q)) return false;
@@ -179,7 +182,9 @@
           : (i.categorie === 'paris-dakar' && i.serie === 'Livres/Revue')
             ? [i.numero ? `N° ${esc(i.numero)}` : '', i.editeur ? esc(i.editeur) : ''].filter(Boolean).join(' • ') || 'Livres/Revue'
             : [i.serie ? esc(i.serie) : '', numBd].filter(Boolean).join(' • ');
-      return `<div class="item-card" data-id="${i.id}"><div class="item-info"><h3>${cardTitle}</h3>${sub ? `<p>${sub}</p>` : ''}</div></div>`;
+      const isShared = currentUser && i.user_id && i.user_id !== currentUser.id;
+      const badgeShared = isShared ? ` <span style="font-size:11px;background:#eef6ff;color:#007aff;padding:2px 6px;border-radius:6px;font-weight:600;">👁 Partagé</span>` : '';
+      return `<div class="item-card" data-id="${i.id}"><div class="item-info"><h3>${cardTitle}${badgeShared}</h3>${sub ? `<p>${sub}</p>` : ''}</div></div>`;
     }).join('') + `</div>`;
     box.querySelectorAll('.item-card').forEach(c => c.addEventListener('click', () => openDetail(c.dataset.id)));
   }
@@ -370,6 +375,9 @@ function openDetail(id) {
     (i.annee ? '<p><strong>' + (dm?.annee || 'Année') + ' :</strong> ' + esc(i.annee) + '</p>' : '') +
     (i.code_barre ? '<p><strong>' + m.ref + ' :</strong> ' + esc(i.code_barre) + '</p>' : '') +
     (i.notes ? '<p><strong>Notes :</strong> ' + esc(i.notes) + '</p>' : '');
+  const isShared = currentUser && i.user_id && i.user_id !== currentUser.id;
+  if ($('btn-edit-item')) $('btn-edit-item').style.display = isShared ? 'none' : 'inline-block';
+  if ($('btn-delete-item')) $('btn-delete-item').style.display = isShared ? 'none' : 'inline-block';
   $('modal-detail').classList.add('active');
 }
 
@@ -494,6 +502,77 @@ function renderPersonnesList(editingNom = null, confirmingDeleteNom = null) {
   });
 }
 
+
+
+const btnManageSh = document.getElementById("btn-manage-partages");
+if (btnManageSh) {
+  btnManageSh.onclick = () => {
+    renderPartagesList();
+    document.getElementById("modal-partages").classList.add("active");
+  };
+}
+
+const formAddSh = document.getElementById("form-add-partage");
+if (formAddSh) {
+  formAddSh.onsubmit = async (e) => {
+    e.preventDefault();
+    const cat = document.getElementById("partage-categorie").value;
+    const email = document.getElementById("partage-email-input").value.trim().toLowerCase();
+    if (!email || !cat) return;
+    if (email === (currentUser.email || "").toLowerCase()) {
+      alert("Vous ne pouvez pas partager une collection avec votre propre adresse email.");
+      return;
+    }
+    const exists = allPartages.some(p => p.owner_id === currentUser.id && p.categorie === cat && p.shared_with_email.toLowerCase() === email);
+    if (!exists) {
+      const { error } = await sb.from("partages").insert([{
+        owner_id: currentUser.id,
+        owner_email: currentUser.email,
+        shared_with_email: email,
+        categorie: cat
+      }]);
+      if (error) { alert("Erreur : " + error.message); return; }
+    }
+    document.getElementById("partage-email-input").value = "";
+    await loadData();
+    renderPartagesList();
+  };
+}
+
+function renderPartagesList() {
+  const box = document.getElementById("partages-list");
+  if (!box) return;
+  const mine = allPartages.filter(p => p.owner_id === currentUser.id);
+  const received = allPartages.filter(p => p.owner_id !== currentUser.id);
+  let html = "";
+  if (!mine.length) {
+    html += `<p style="color:#8e8e93;font-size:13px;">Aucun partage actif pour le moment.</p>`;
+  } else {
+    html += mine.map(p => {
+      const cLabel = (CATS[p.categorie]?.icon || "") + " " + (CATS[p.categorie]?.label || p.categorie);
+      return `<div class="detail-row" style="justify-content:space-between;align-items:center;">
+        <div><strong>${esc(cLabel)}</strong><br><small style="color:#636366;">Partagé avec : ${esc(p.shared_with_email)}</small></div>
+        <button type="button" class="btn-danger btn-del-sh" data-id="${esc(p.id)}" style="padding:4px 10px;border:none;border-radius:6px;cursor:pointer;">Retirer</button>
+      </div>`;
+    }).join("");
+  }
+  if (received.length) {
+    html += `<h3 style="font-size:15px;margin:14px 0 6px;">Collections partagées avec moi</h3>` + received.map(p => {
+      const cLabel = (CATS[p.categorie]?.icon || "") + " " + (CATS[p.categorie]?.label || p.categorie);
+      return `<div class="detail-row" style="justify-content:space-between;align-items:center;background:#f2f2f7;padding:8px;border-radius:8px;">
+        <div><strong>${esc(cLabel)}</strong><br><small style="color:#636366;">De : ${esc(p.owner_email)} (Lecture seule)</small></div>
+      </div>`;
+    }).join("");
+  }
+  box.innerHTML = html;
+  box.querySelectorAll(".btn-del-sh").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      await sb.from("partages").delete().eq("id", btn.dataset.id);
+      await loadData();
+      renderPartagesList();
+    });
+  });
+}
 
 initAuth();
 

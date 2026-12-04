@@ -57,6 +57,7 @@
           <option value="titre">🔤 Tri : Titre / Nom (A→Z)</option>
         </select>
         <button type="button" id="btn-manage-personnes" class="btn-manage" style="margin:0;">Gérer les personnes</button>
+      <button type=\"button\" id=\"btn-manage-partages\" class=\"btn-secondary\" style=\"padding:6px 10px;border-radius:8px;cursor:pointer;\">🔗 Partager</button>
       </div>
       
     </header>
@@ -147,6 +148,32 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@ericblade/quagga2@1.8.4/dist/quagga.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/umd/zxing-browser.min.js"></script>
-  <script src="scanner.js?v=1796127317"></script><script src="bd.js?v=1796127317"></script><script src="lego.js?v=1796127317"></script><script src="web-scraper.js?v=1796127317"></script><script src="app.js?v=1796127317"></script>
+  <script src="scanner.js?v=1796408490"></script><script src="bd.js?v=1796408490"></script><script src="lego.js?v=1796408490"></script><script src="web-scraper.js?v=1796408490"></script><script src="app.js?v=1796408490"></script>
+
+  <div id="modal-partages" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>🔗 Partager une collection</h2>
+        <button type="button" class="btn-close" data-close="modal-partages">×</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:13px;color:#636366;margin-top:0;">Partagez une catégorie en <strong>lecture seule</strong> avec un autre compte utilisateur.</p>
+        <form id="form-add-partage" style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;">
+          <select id="partage-categorie" required style="padding:10px;border-radius:8px;border:1px solid #d1d1d6;">
+            <option value="bd">📚 BD</option>
+            <option value="lego">🧱 LEGO</option>
+            <option value="santon">🏺 Santons</option>
+            <option value="paris-dakar">🏜️ Paris-Dakar</option>
+            <option value="vehicule">🚗 Véhicules</option>
+          </select>
+          <input type="email" id="partage-email-input" placeholder="Email du compte destinataire..." required style="padding:10px;border-radius:8px;border:1px solid #d1d1d6;">
+          <button type="submit" class="btn-primary" style="padding:10px;border:none;border-radius:8px;cursor:pointer;">Partager en lecture seule</button>
+        </form>
+        <h3 style="font-size:15px;margin-bottom:8px;">Mes partages actifs</h3>
+        <div id="partages-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+    </div>
+  </div>
+
 </body>
 </html>
