@@ -61,7 +61,7 @@
       const mw = document.getElementById("modal-welcome-prenom");
       const fw = document.getElementById("form-welcome-prenom");
       if (mw && fw) {
-        mw.classList.add("active");
+        mw.classList.add("active"); mw.style.display = "flex";
         fw.onsubmit = async (e) => {
           e.preventDefault();
           const prenom = document.getElementById("welcome-prenom-input").value.trim();
@@ -69,7 +69,7 @@
           const { error } = await sb.from("personnes").insert([{ user_id: currentUser.id, nom: prenom }]);
           if (error) { alert("Erreur : " + error.message); return; }
           localStorage.setItem("selected_personne", prenom);
-          mw.classList.remove("active");
+          mw.classList.remove("active"); mw.style.display = "none";
           await loadData();
         };
         return;
