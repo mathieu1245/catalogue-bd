@@ -45,6 +45,9 @@ jobs:
           npx cap init "Ma Collection" "io.github.mathieu1245.cataloguebd" --web-dir=www
           python3 -c 'import json; c=json.load(open("capacitor.config.json")); c["server"]={"url":"https://github.io","cleartext":False}; json.dump(c,open("capacitor.config.json","w"))'
           npx cap add android
+          mkdir -p resources && cp ../icon-512.png resources/icon.png
+          npm install @capacitor/assets
+          npx capacitor-assets generate --android
           cd android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v5
         with: { name: Ma-Collection-Android-APK, path: android-wrapper/android/app/build/outputs/apk/debug/*.apk }

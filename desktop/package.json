@@ -25,12 +25,20 @@
       "target": [
         "nsis"
       ],
-      "icon": "../icon-512.png"
+      "icon": "icon.ico"
     },
     "files": [
       "main.js",
-      "package.json"
-    ]
+      "package.json",
+      "icon.ico"
+    ],
+    "nsis": {
+      "installerIcon": "icon.ico",
+      "uninstallerIcon": "icon.ico",
+      "installerHeaderIcon": "icon.ico",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
   },
   "devDependencies": {
     "electron": "^33.2.0",
