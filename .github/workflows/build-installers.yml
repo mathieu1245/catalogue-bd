@@ -38,13 +38,14 @@ jobs:
       - name: Build Android APK
         run: |
           mkdir -p android-wrapper/www
-          echo '<meta http-equiv="refresh" content="0;url=https://github.io">' > android-wrapper/www/index.html
+          echo '<!DOCTYPE html><html><head><meta charset="utf-8"><script>window.location.replace("https://mathieu1245.github.io/catalogue-bd/index.html");</script></head><body>Chargement...</body></html>' > android-wrapper/www/index.html
           cd android-wrapper
           npm init -y
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           npx cap init "Ma Collection" "io.github.mathieu1245.cataloguebd" --web-dir=www
-          python3 -c 'import json; c=json.load(open("capacitor.config.json")); c["server"]={"url":"https://github.io","cleartext":False}; json.dump(c,open("capacitor.config.json","w"))'
           npx cap add android
+          python3 -c 'import json; c=json.load(open("capacitor.config.json")); c["server"]={"url":"https://mathieu1245.github.io/catalogue-bd/index.html","cleartext":False,"allowNavigation":["mathieu1245.github.io","*.supabase.co"]}; json.dump(c,open("capacitor.config.json","w"),indent=2)'
+          npx cap sync android
           mkdir -p resources && cp ../icon-512.png resources/icon.png
           npm install @capacitor/assets
           npx capacitor-assets generate --android
