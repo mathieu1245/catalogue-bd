@@ -57,7 +57,7 @@
     allItems = iRes.data || [];
     allPartages = shRes.data || [];
 
-    if (allPersonnes.length === 0 && allItems.length === 0) {
+    if (allPersonnes.length === 0) {
       const mw = document.getElementById("modal-welcome-prenom");
       const fw = document.getElementById("form-welcome-prenom");
       if (mw && fw) {
@@ -68,6 +68,7 @@
           if (!prenom) return;
           const { error } = await sb.from("personnes").insert([{ user_id: currentUser.id, nom: prenom }]);
           if (error) { alert("Erreur : " + error.message); return; }
+          await sb.from("items").update({ personne: prenom }).eq("user_id", currentUser.id).eq("personne", "Moi");
           localStorage.setItem("selected_personne", prenom);
           mw.classList.remove("active"); mw.style.display = "none";
           await loadData();
@@ -472,7 +473,7 @@ function renderPersonnesList(editingNom = null, confirmingDeleteNom = null) {
         <div><strong>${esc(nom)}</strong> <small style="color:#8e8e93;">(${count} objet${count > 1 ? "s" : ""})</small></div>
         <div style="display:flex;gap:6px;">
           <button type="button" class="btn-secondary btn-edit-p" data-nom="${esc(nom)}" style="padding:4px 10px;border:none;border-radius:6px;cursor:pointer;">Renommer</button>
-          ${noms.length > 1 ? `<button type="button" class="btn-danger btn-del-p" data-nom="${esc(nom)}" style="padding:4px 10px;border:none;border-radius:6px;cursor:pointer;">Suppr.</button>` : ""}
+          <button type="button" class="btn-danger btn-del-p" data-nom="${esc(nom)}" style="padding:4px 10px;border:none;border-radius:6px;cursor:pointer;">Suppr.</button>
         </div>
       </div>`;
   }).join("");
@@ -513,8 +514,12 @@ function renderPersonnesList(editingNom = null, confirmingDeleteNom = null) {
       if (dbId) await sb.from("personnes").delete().eq("id", dbId);
       if (fallback) await sb.from("items").update({ personne: fallback }).eq("personne", nom);
       if (localStorage.getItem("selected_personne") === nom) localStorage.setItem("selected_personne", fallback || "");
+      if (!fallback) {
+        const mp = document.getElementById("modal-personnes");
+        if (mp) mp.classList.remove("active");
+      }
       await loadData();
-      renderPersonnesList();
+      if (fallback) renderPersonnesList();
     });
   });
 }
