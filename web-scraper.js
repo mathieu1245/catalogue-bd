@@ -69,7 +69,7 @@ window.WebScraperModule = (() => {
     }
 
     ScannerModule.setStatus('Recherche Santons Escoffier "' + q + '"...', 'searching');
-    const searchUrl = 'https://www.' + host + '/catalogsearch/result/?q=' + encodeURIComponent(q);
+    const searchUrl = 'https://' + host + '/fr/catalogsearch/result/?q=' + encodeURIComponent(q);
     const html = await fetchHtmlViaSupabaseProxy(searchUrl);
     if (!html) return [];
 
