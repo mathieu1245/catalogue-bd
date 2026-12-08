@@ -88,7 +88,7 @@
     const itemPers = $('item-personne');
     if (itemPers && itemPers.tagName === 'SELECT') {
       const cur = itemPers.value;
-      itemPers.innerHTML = listP.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+      syncFormPersonneSelect(); if (false) itemPers.innerHTML = listP.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
       itemPers.value = listP.includes(cur) ? cur : listP.at(0);
     }
 
