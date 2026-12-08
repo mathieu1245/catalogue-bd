@@ -231,6 +231,7 @@
     const activeCat = $('filter-categorie').value; const activePers = $('active-personne').value; if (activePers !== 'all') $('item-personne').value = activePers;
     if (activeCat !== 'all') $('item-categorie').value = activeCat;
     adaptForm(); document.querySelectorAll("#form-add-item [required]").forEach(el => { if (el.offsetParent === null) el.removeAttribute("required"); });
+    if (typeof syncFormPersonneSelect === 'function') syncFormPersonneSelect($('active-personne')?.value !== 'all' ? $('active-personne')?.value : '');
     $('modal-add').classList.add('active');
   });
 
@@ -387,7 +388,8 @@ $('btn-edit-item').addEventListener('click', () => { setTimeout(() => { if ($('i
   const p = $('item-photo-preview');
   if (it.photo_url) { p.src = it.photo_url; p.style.display = 'block'; }
   else { p.style.display = 'none'; }
-  $('modal-add').classList.add('active');
+  if (typeof syncFormPersonneSelect === 'function') syncFormPersonneSelect($('active-personne')?.value !== 'all' ? $('active-personne')?.value : '');
+    $('modal-add').classList.add('active');
 });
 
 function openDetail(id) {
