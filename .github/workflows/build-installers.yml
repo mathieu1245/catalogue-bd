@@ -46,6 +46,42 @@ jobs:
           npx cap add android
           python3 -c 'import json; c=json.load(open("capacitor.config.json")); c["server"]={"url":"https://mathieu1245.github.io/catalogue-bd/index.html","cleartext":False,"allowNavigation":["mathieu1245.github.io","*.supabase.co"]}; json.dump(c,open("capacitor.config.json","w"),indent=2)'
           npx cap sync android
+          python3 -c '
+m = open("android/app/src/main/AndroidManifest.xml").read()
+if "android.permission.CAMERA" not in m:
+    m = m.replace("<application", "<uses-permission android:name=\"android.permission.CAMERA\" />\n    <uses-feature android:name=\"android.hardware.camera\" android:required=\"false\" />\n    <application", 1)
+    open("android/app/src/main/AndroidManifest.xml", "w").write(m)
+import glob
+for ma in glob.glob("android/app/src/main/java/**/MainActivity.java", recursive=True):
+    code = open(ma).read()
+    patch = """import android.os.Bundle;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.webkit.PermissionRequest;
+import android.webkit.WebChromeClient;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA}, 1001);
+        }
+        this.bridge.getWebView().setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                request.grant(request.getResources());
+            }
+        });
+    }
+}
+"""
+    pkg_line = [l for l in code.splitlines() if l.startswith("package ")][0]
+    open(ma, "w").write(pkg_line + "\n\n" + patch)
+'
           mkdir -p resources && cp ../icon-512.png resources/icon.png
           npm install @capacitor/assets
           npx capacitor-assets generate --android

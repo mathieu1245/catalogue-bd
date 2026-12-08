@@ -70,7 +70,11 @@
 
   $('btn-logout').addEventListener('click', () => sb.auth.signOut());
 
+  let isLoadingData = false;
   async function loadData() {
+    if (isLoadingData) return;
+    isLoadingData = true;
+    try {
     let [pRes, iRes, shRes] = await Promise.all([
       sb.from("personnes").select("*").order("nom"),
       sb.from("items").select("*").order("created_at", { ascending: false }),
@@ -87,9 +91,15 @@
         mw.classList.add("active"); mw.style.display = "flex";
         fw.onsubmit = async (e) => {
           e.preventDefault();
+          const btn = fw.querySelector("button[type=submit]");
+          if (btn) btn.disabled = true;
           const prenom = document.getElementById("welcome-prenom-input").value.trim();
-          if (!prenom) return;
-          const { error } = await sb.from("personnes").insert([{ user_id: currentUser.id, nom: prenom }]);
+          if (!prenom) { if (btn) btn.disabled = false; return; }
+          const { data: existingP } = await sb.from("personnes").select("id").eq("user_id", currentUser.id).ilike("nom", prenom);
+          if (!existingP || !existingP.length) {
+            const { error } = await sb.from("personnes").insert([{ user_id: currentUser.id, nom: prenom }]);
+            if (error) { if (btn) btn.disabled = false; alert("Erreur : " + error.message); return; }
+          }
           if (error) { alert("Erreur : " + error.message); return; }
           await sb.from("items").update({ personne: prenom }).eq("user_id", currentUser.id).eq("personne", "Moi");
           localStorage.setItem("selected_personne", prenom);
@@ -117,6 +127,9 @@
 
     updateColFilter();
     renderItems();
+    } finally {
+      isLoadingData = false;
+    }
   }
 
 
@@ -556,7 +569,7 @@ function renderPersonnesList(editingNom = null, confirmingDeleteNom = null) {
       const nom = btn.dataset.nom;
       const dbId = btn.dataset.id;
       const fallback = noms.find(n => n !== nom) || "";
-      if (dbId) await sb.from("personnes").delete().eq("id", dbId);
+      if (dbId) { const { error: delErr } = await sb.from("personnes").delete().eq("id", dbId); if (delErr) { alert("Suppression impossible : " + delErr.message); return; } }
       if (fallback) await sb.from("items").update({ personne: fallback }).eq("personne", nom);
       if (localStorage.getItem("selected_personne") === nom) localStorage.setItem("selected_personne", fallback || "");
       if (!fallback) {
