@@ -1,4 +1,5 @@
-name: "Generer Installateurs (Mac DMG, Windows EXE, Android APK)"
+name: Generer Installateurs (Mac DMG, Windows EXE, Android APK)
+
 on:
   workflow_dispatch:
 
@@ -6,85 +7,65 @@ jobs:
   build-mac:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with: { node-version: '22' }
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
       - name: Build Mac DMG
-        working-directory: desktop
-        run: npm install && npm run build:mac
-      - uses: actions/upload-artifact@v5
-        with: { name: Ma-Collection-Mac-DMG, path: desktop/dist/*.dmg }
+        run: |
+          cd desktop
+          npm install
+          npx electron-builder --mac dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ma-Collection-Mac-DMG
+          path: desktop/dist/*.dmg
 
   build-win:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with: { node-version: '22' }
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
       - name: Build Windows EXE
-        working-directory: desktop
-        run: npm install && npm run build:win
-      - uses: actions/upload-artifact@v5
-        with: { name: Ma-Collection-Windows-EXE, path: desktop/dist/*.exe }
+        run: |
+          cd desktop
+          npm install
+          npx electron-builder --win nsis
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ma-Collection-Windows-EXE
+          path: desktop/dist/*.exe
 
   build-android:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with: { node-version: '22' }
-      - uses: actions/setup-java@v5
-        with: { distribution: 'temurin', java-version: '21' }
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
       - name: Build Android APK
         run: |
           mkdir -p android-wrapper/www
-          echo '<!DOCTYPE html><html><head><meta charset="utf-8"><script>window.location.replace("https://mathieu1245.github.io/catalogue-bd/index.html");</script></head><body>Chargement...</body></html>' > android-wrapper/www/index.html
+          echo "<!DOCTYPE html><html><head><meta charset=utf-8><script>window.location.replace('https://mathieu1245.github.io/catalogue-bd/index.html');</script></head><body>Chargement...</body></html>" > android-wrapper/www/index.html
           cd android-wrapper
           npm init -y
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           npx cap init "Ma Collection" "io.github.mathieu1245.cataloguebd" --web-dir=www
           npx cap add android
-          python3 -c 'import json; c=json.load(open("capacitor.config.json")); c["server"]={"url":"https://mathieu1245.github.io/catalogue-bd/index.html","cleartext":False,"allowNavigation":["mathieu1245.github.io","*.supabase.co"]}; json.dump(c,open("capacitor.config.json","w"),indent=2)'
+          echo "aW1wb3J0IGpzb24sIGdsb2IKYyA9IGpzb24ubG9hZChvcGVuKCJjYXBhY2l0b3IuY29uZmlnLmpzb24iKSkKY1sic2VydmVyIl0gPSB7InVybCI6ICJodHRwczovL21hdGhpZXUxMjQ1LmdpdGh1Yi5pby9jYXRhbG9ndWUtYmQvaW5kZXguaHRtbCIsICJjbGVhcnRleHQiOiBGYWxzZSwgImFsbG93TmF2aWdhdGlvbiI6IFsibWF0aGlldTEyNDUuZ2l0aHViLmlvIiwgIiouc3VwYWJhc2UuY28iXX0KanNvbi5kdW1wKGMsIG9wZW4oImNhcGFjaXRvci5jb25maWcuanNvbiIsICJ3IiksIGluZGVudD0yKQo=" | base64 -d | python3
           npx cap sync android
-          python3 -c '
-m = open("android/app/src/main/AndroidManifest.xml").read()
-if "android.permission.CAMERA" not in m:
-    m = m.replace("<application", "<uses-permission android:name=\"android.permission.CAMERA\" />\n    <uses-feature android:name=\"android.hardware.camera\" android:required=\"false\" />\n    <application", 1)
-    open("android/app/src/main/AndroidManifest.xml", "w").write(m)
-import glob
-for ma in glob.glob("android/app/src/main/java/**/MainActivity.java", recursive=True):
-    code = open(ma).read()
-    patch = """import android.os.Bundle;
-import android.Manifest;
-import android.content.pm.PackageManager;
-import android.webkit.PermissionRequest;
-import android.webkit.WebChromeClient;
-import androidx.core.app.ActivityCompat;
-import androidx.core.content.ContextCompat;
-import com.getcapacitor.BridgeActivity;
-
-public class MainActivity extends BridgeActivity {
-    @Override
-    public void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA}, 1001);
-        }
-        this.bridge.getWebView().setWebChromeClient(new WebChromeClient() {
-            @Override
-            public void onPermissionRequest(final PermissionRequest request) {
-                request.grant(request.getResources());
-            }
-        });
-    }
-}
-"""
-    pkg_line = [l for l in code.splitlines() if l.startswith("package ")][0]
-    open(ma, "w").write(pkg_line + "\n\n" + patch)
-'
+          echo "aW1wb3J0IGdsb2IKbSA9IG9wZW4oImFuZHJvaWQvYXBwL3NyYy9tYWluL0FuZHJvaWRNYW5pZmVzdC54bWwiKS5yZWFkKCkKaWYgImFuZHJvaWQucGVybWlzc2lvbi5DQU1FUkEiIG5vdCBpbiBtOgogICAgbSA9IG0ucmVwbGFjZSgiPGFwcGxpY2F0aW9uIiwgIjx1c2VzLXBlcm1pc3Npb24gYW5kcm9pZDpuYW1lPVwiYW5kcm9pZC5wZXJtaXNzaW9uLkNBTUVSQVwiIC8+XG4gICAgPHVzZXMtZmVhdHVyZSBhbmRyb2lkOm5hbWU9XCJhbmRyb2lkLmhhcmR3YXJlLmNhbWVyYVwiIGFuZHJvaWQ6cmVxdWlyZWQ9XCJmYWxzZVwiIC8+XG4gICAgPGFwcGxpY2F0aW9uIiwgMSkKICAgIG9wZW4oImFuZHJvaWQvYXBwL3NyYy9tYWluL0FuZHJvaWRNYW5pZmVzdC54bWwiLCAidyIpLndyaXRlKG0pCmZvciBtYSBpbiBnbG9iLmdsb2IoImFuZHJvaWQvYXBwL3NyYy9tYWluL2phdmEvKiovTWFpbkFjdGl2aXR5LmphdmEiLCByZWN1cnNpdmU9VHJ1ZSk6CiAgICBjb2RlID0gb3BlbihtYSkucmVhZCgpCiAgICBwa2dfbGluZSA9IFtsIGZvciBsIGluIGNvZGUuc3BsaXRsaW5lcygpIGlmIGwuc3RhcnRzd2l0aCgicGFja2FnZSAiKV1bMF0KICAgIGphdmFfYm9keSA9ICIiImltcG9ydCBhbmRyb2lkLm9zLkJ1bmRsZTsKaW1wb3J0IGFuZHJvaWQuTWFuaWZlc3Q7CmltcG9ydCBhbmRyb2lkLmNvbnRlbnQucG0uUGFja2FnZU1hbmFnZXI7CmltcG9ydCBhbmRyb2lkLndlYmtpdC5QZXJtaXNzaW9uUmVxdWVzdDsKaW1wb3J0IGFuZHJvaWQud2Via2l0LldlYkNocm9tZUNsaWVudDsKaW1wb3J0IGFuZHJvaWR4LmNvcmUuYXBwLkFjdGl2aXR5Q29tcGF0OwppbXBvcnQgYW5kcm9pZHguY29yZS5jb250ZW50LkNvbnRleHRDb21wYXQ7CmltcG9ydCBjb20uZ2V0Y2FwYWNpdG9yLkJyaWRnZUFjdGl2aXR5OwoKcHVibGljIGNsYXNzIE1haW5BY3Rpdml0eSBleHRlbmRzIEJyaWRnZUFjdGl2aXR5IHsKICAgIEBPdmVycmlkZQogICAgcHVibGljIHZvaWQgb25DcmVhdGUoQnVuZGxlIHNhdmVkSW5zdGFuY2VTdGF0ZSkgewogICAgICAgIHN1cGVyLm9uQ3JlYXRlKHNhdmVkSW5zdGFuY2VTdGF0ZSk7CiAgICAgICAgaWYgKENvbnRleHRDb21wYXQuY2hlY2tTZWxmUGVybWlzc2lvbih0aGlzLCBNYW5pZmVzdC5wZXJtaXNzaW9uLkNBTUVSQSkgIT0gUGFja2FnZU1hbmFnZXIuUEVSTUlTU0lPTl9HUkFOVEVEKSB7CiAgICAgICAgICAgIEFjdGl2aXR5Q29tcGF0LnJlcXVlc3RQZXJtaXNzaW9ucyh0aGlzLCBuZXcgU3RyaW5nW117TWFuaWZlc3QucGVybWlzc2lvbi5DQU1FUkF9LCAxMDAxKTsKICAgICAgICB9CiAgICAgICAgdGhpcy5icmlkZ2UuZ2V0V2ViVmlldygpLnNldFdlYkNocm9tZUNsaWVudChuZXcgV2ViQ2hyb21lQ2xpZW50KCkgewogICAgICAgICAgICBAT3ZlcnJpZGUKICAgICAgICAgICAgcHVibGljIHZvaWQgb25QZXJtaXNzaW9uUmVxdWVzdChmaW5hbCBQZXJtaXNzaW9uUmVxdWVzdCByZXF1ZXN0KSB7CiAgICAgICAgICAgICAgICByZXF1ZXN0LmdyYW50KHJlcXVlc3QuZ2V0UmVzb3VyY2VzKCkpOwogICAgICAgICAgICB9CiAgICAgICAgfSk7CiAgICB9Cn0KIiIiCiAgICBvcGVuKG1hLCAidyIpLndyaXRlKHBrZ19saW5lICsgIlxuXG4iICsgamF2YV9ib2R5KQo=" | base64 -d | python3
           mkdir -p resources && cp ../icon-512.png resources/icon.png
           npm install @capacitor/assets
           npx capacitor-assets generate --android
           cd android && chmod +x gradlew && ./gradlew assembleDebug
-      - uses: actions/upload-artifact@v5
-        with: { name: Ma-Collection-Android-APK, path: android-wrapper/android/app/build/outputs/apk/debug/*.apk }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ma-Collection-Android-APK
+          path: android-wrapper/android/app/build/outputs/apk/debug/*.apk
