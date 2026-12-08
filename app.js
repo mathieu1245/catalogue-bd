@@ -45,6 +45,29 @@
     e.target.textContent = isSignUpMode ? 'Se connecter' : 'Créer un compte';
   });
 
+  
+  function syncFormPersonneSelect(preferred) {
+    const sel = document.getElementById("item-personne");
+    const homeSel = document.getElementById("active-personne");
+    if (!sel) return;
+    sel.disabled = false;
+    sel.removeAttribute("disabled");
+    let noms = [];
+    if (homeSel && homeSel.options && homeSel.options.length) {
+      noms = Array.from(homeSel.options)
+        .map(o => (o.value || "").trim())
+        .filter(val => val && val !== "all");
+    }
+    if (!noms.length) {
+      noms = Array.from(new Set(allPersonnes.map(p => (p.nom || "").trim()).filter(Boolean)));
+    }
+    if (!noms.length) noms = ["Moi"];
+    const cur = (preferred && preferred !== "all") ? preferred : (homeSel && homeSel.value !== "all" ? homeSel.value : noms[0]);
+    if (cur && !noms.includes(cur)) noms.push(cur);
+    sel.innerHTML = noms.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("") + `<option value="__new__">➕ Nouvelle personne...</option>`;
+    sel.value = cur && noms.includes(cur) ? cur : noms[0];
+  }
+
   $('btn-logout').addEventListener('click', () => sb.auth.signOut());
 
   async function loadData() {
