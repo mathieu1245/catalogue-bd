@@ -368,7 +368,7 @@ $('form-add-item').addEventListener('submit', async (e) => {
     annee: $('item-annee').value.trim(),
     code_barre: $('item-code-barre').value.trim(),
     photo_url: $('item-photo-url').value.trim(),
-    notes: $('item-notes').value.trim()
+    notes: [($('item-etat')?.value ? 'État : ' + $('item-etat').value.trim() : ''), $('item-notes').value.trim()].filter(Boolean).join('\n')
   };
   let err = null;
   if (editingItemId) {
@@ -406,13 +406,16 @@ $('btn-edit-item').addEventListener('click', () => { setTimeout(() => { if ($('i
   $('item-editeur').value = it.editeur || '';
   $('item-annee').value = it.annee || '';
   $('item-code-barre').value = it.code_barre || '';
-  $('item-notes').value = it.notes || '';
+  const rawNotes = it.notes || '';
+  const mEtat = rawNotes.match(/^État\s*:\s*([^\n]+)\n?/i);
+  if ($('item-etat')) $('item-etat').value = mEtat ? mEtat[1].trim() : '';
+  $('item-notes').value = mEtat ? rawNotes.replace(mEtat[0], '').trim() : rawNotes;
   $('item-photo-url').value = it.photo_url || '';
   const p = $('item-photo-preview');
   if (it.photo_url) { p.src = it.photo_url; p.style.display = 'block'; }
   else { p.style.display = 'none'; }
-  if (typeof syncFormPersonneSelect === 'function') syncFormPersonneSelect($('active-personne')?.value !== 'all' ? $('active-personne')?.value : '');
-    $('modal-add').classList.add('active');
+  if (typeof syncFormPersonneSelect === 'function') syncFormPersonneSelect(it.personne || '');
+  $('modal-add').classList.add('active');
 });
 
 function openDetail(id) {
