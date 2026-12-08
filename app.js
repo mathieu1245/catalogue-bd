@@ -212,17 +212,20 @@
       const isDakarVeh = i.categorie === 'paris-dakar' && ['Camion', 'Voiture', 'Décalcomanie', 'Projet en cours'].includes(i.serie);
       const isDakarObj = i.categorie === 'paris-dakar' && i.serie === 'Objets';
       const isPubVeh = i.categorie === 'vehicule';
-      const cardTitle = (isDakarVeh || isPubVeh) ? [i.editeur, i.titre].filter(Boolean).map(esc).join(' ') : esc(i.titre);
-      const numBd = (i.categorie === 'bd' && i.numero) ? `Tome ${esc(i.numero)}` : '';
+      const isBook = i.categorie === 'bd' || i.categorie === 'livre';
+      const cardTitle = isDakarVeh ? [i.editeur, i.titre].filter(Boolean).map(esc).join(' ') : esc(i.titre);
+      const numBd = (isBook && i.numero) ? `Tome ${esc(i.numero)}` : '';
+      const etatMatch = isBook && i.notes ? i.notes.match(/^État\s*:\s*([^\n]+)/i) : null;
+      const etatLabel = etatMatch ? `État : ${esc(etatMatch[1].trim())}` : '';
       const sub = isPubVeh
-        ? [i.code_barre ? esc(i.code_barre) : '', i.annee ? esc(i.annee) : '', i.numero ? esc(i.numero) : '', i.auteur_marque ? esc(i.auteur_marque) : ''].filter(Boolean).join(' • ')
+        ? [[i.editeur, i.code_barre].filter(Boolean).map(esc).join(' '), i.numero ? esc(i.numero) : '', i.auteur_marque ? esc(i.auteur_marque) : '', i.annee ? `Réf. ${esc(i.annee)}` : ''].filter(Boolean).join(' • ')
         : isDakarVeh
         ? [i.annee ? esc(i.annee) : '', i.numero ? `N° ${esc(i.numero)}` : ''].filter(Boolean).join(' • ')
         : isDakarObj
           ? [i.editeur ? esc(i.editeur) : '', i.annee ? esc(i.annee) : ''].filter(Boolean).join(' • ')
           : (i.categorie === 'paris-dakar' && i.serie === 'Livres/Revue')
             ? [i.numero ? `N° ${esc(i.numero)}` : '', i.editeur ? esc(i.editeur) : ''].filter(Boolean).join(' • ') || 'Livres/Revue'
-            : [i.serie ? esc(i.serie) : '', numBd].filter(Boolean).join(' • ');
+            : [i.serie ? esc(i.serie) : '', numBd, etatLabel].filter(Boolean).join(' • ');
       const isShared = currentUser && i.user_id && i.user_id !== currentUser.id;
       const badgeShared = isShared ? ` <span style="font-size:11px;background:#eef6ff;color:#007aff;padding:2px 6px;border-radius:6px;font-weight:600;">👁 Partagé</span>` : '';
       return `<div class="item-card" data-id="${i.id}"><div class="item-info"><h3>${cardTitle}${badgeShared}</h3>${sub ? `<p>${sub}</p>` : ''}</div></div>`;
