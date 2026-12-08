@@ -45,6 +45,29 @@
     e.target.textContent = isSignUpMode ? 'Se connecter' : 'Créer un compte';
   });
 
+  
+  function syncFormPersonneSelect(preferred) {
+    const sel = document.getElementById("item-personne");
+    const homeSel = document.getElementById("active-personne");
+    if (!sel) return;
+    sel.disabled = false;
+    sel.removeAttribute("disabled");
+    let noms = [];
+    if (homeSel && homeSel.options && homeSel.options.length) {
+      noms = Array.from(homeSel.options)
+        .map(o => (o.value || "").trim())
+        .filter(val => val && val !== "all");
+    }
+    if (!noms.length) {
+      noms = Array.from(new Set(allPersonnes.map(p => (p.nom || "").trim()).filter(Boolean)));
+    }
+    if (!noms.length) noms = ["Moi"];
+    const cur = (preferred && preferred !== "all") ? preferred : (homeSel && homeSel.value !== "all" ? homeSel.value : noms[0]);
+    if (cur && !noms.includes(cur)) noms.push(cur);
+    sel.innerHTML = noms.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("") + `<option value="__new__">➕ Nouvelle personne...</option>`;
+    sel.value = cur && noms.includes(cur) ? cur : noms[0];
+  }
+
   $('btn-logout').addEventListener('click', () => sb.auth.signOut());
 
   async function loadData() {
@@ -88,7 +111,7 @@
     const itemPers = $('item-personne');
     if (itemPers && itemPers.tagName === 'SELECT') {
       const cur = itemPers.value;
-      itemPers.innerHTML = listP.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+      syncFormPersonneSelect(); if (false) itemPers.innerHTML = listP.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
       itemPers.value = listP.includes(cur) ? cur : listP.at(0);
     }
 
@@ -189,17 +212,20 @@
       const isDakarVeh = i.categorie === 'paris-dakar' && ['Camion', 'Voiture', 'Décalcomanie', 'Projet en cours'].includes(i.serie);
       const isDakarObj = i.categorie === 'paris-dakar' && i.serie === 'Objets';
       const isPubVeh = i.categorie === 'vehicule';
-      const cardTitle = (isDakarVeh || isPubVeh) ? [i.editeur, i.titre].filter(Boolean).map(esc).join(' ') : esc(i.titre);
-      const numBd = (i.categorie === 'bd' && i.numero) ? `Tome ${esc(i.numero)}` : '';
+      const isBook = i.categorie === 'bd' || i.categorie === 'livre';
+      const cardTitle = isDakarVeh ? [i.editeur, i.titre].filter(Boolean).map(esc).join(' ') : esc(i.titre);
+      const numBd = (isBook && i.numero) ? `Tome ${esc(i.numero)}` : '';
+      const etatMatch = isBook && i.notes ? i.notes.match(/^État\s*:\s*([^\n]+)/i) : null;
+      const etatLabel = etatMatch ? `État : ${esc(etatMatch[1].trim())}` : '';
       const sub = isPubVeh
-        ? [i.code_barre ? esc(i.code_barre) : '', i.annee ? esc(i.annee) : '', i.numero ? esc(i.numero) : '', i.auteur_marque ? esc(i.auteur_marque) : ''].filter(Boolean).join(' • ')
+        ? [[i.editeur, i.code_barre].filter(Boolean).map(esc).join(' '), i.numero ? esc(i.numero) : '', i.auteur_marque ? esc(i.auteur_marque) : '', i.annee ? `Réf. ${esc(i.annee)}` : ''].filter(Boolean).join(' • ')
         : isDakarVeh
         ? [i.annee ? esc(i.annee) : '', i.numero ? `N° ${esc(i.numero)}` : ''].filter(Boolean).join(' • ')
         : isDakarObj
           ? [i.editeur ? esc(i.editeur) : '', i.annee ? esc(i.annee) : ''].filter(Boolean).join(' • ')
           : (i.categorie === 'paris-dakar' && i.serie === 'Livres/Revue')
             ? [i.numero ? `N° ${esc(i.numero)}` : '', i.editeur ? esc(i.editeur) : ''].filter(Boolean).join(' • ') || 'Livres/Revue'
-            : [i.serie ? esc(i.serie) : '', numBd].filter(Boolean).join(' • ');
+            : [i.serie ? esc(i.serie) : '', numBd, etatLabel].filter(Boolean).join(' • ');
       const isShared = currentUser && i.user_id && i.user_id !== currentUser.id;
       const badgeShared = isShared ? ` <span style="font-size:11px;background:#eef6ff;color:#007aff;padding:2px 6px;border-radius:6px;font-weight:600;">👁 Partagé</span>` : '';
       return `<div class="item-card" data-id="${i.id}"><div class="item-info"><h3>${cardTitle}${badgeShared}</h3>${sub ? `<p>${sub}</p>` : ''}</div></div>`;
@@ -222,7 +248,7 @@
     editingItemId = null;
     const mh = document.querySelector('#modal-add .modal-header h2');
     if (mh) mh.textContent = 'Ajouter un objet';
-    $('form-add-item').reset();
+    $('form-add-item').reset(); if ($('item-etat')) $('item-etat').value = '';
     $('search-results').innerHTML = '';
     $('item-photo-preview').style.display = 'none';
     $('item-photo-url').value = '';
@@ -231,11 +257,26 @@
     const activeCat = $('filter-categorie').value; const activePers = $('active-personne').value; if (activePers !== 'all') $('item-personne').value = activePers;
     if (activeCat !== 'all') $('item-categorie').value = activeCat;
     adaptForm(); document.querySelectorAll("#form-add-item [required]").forEach(el => { if (el.offsetParent === null) el.removeAttribute("required"); });
+    if (typeof syncFormPersonneSelect === 'function') syncFormPersonneSelect($('active-personne')?.value !== 'all' ? $('active-personne')?.value : '');
     $('modal-add').classList.add('active');
   });
 
   $('item-categorie').addEventListener('change', adaptForm); if ($('item-serie-dakar')) $('item-serie-dakar').addEventListener('change', (e) => { $('item-serie').value = e.target.value; adaptForm(); }); if ($('item-serie-vehicule')) $('item-serie-vehicule').addEventListener('change', (e) => { $('item-serie').value = e.target.value; });
-  function adaptForm(){const cat=$('item-categorie').value,m=CATS[cat]||CATS.bd,isLego=cat==='lego',isSanton=cat==='santon',isVehCat=cat==='vehicule',isDakar=cat==='paris-dakar',subDakar=isDakar?($('item-serie-dakar')?.value||$('item-serie')?.value||''):'',dm=isDakar?DAKAR_SUBCATS[subDakar]:null,isDakarBook=isDakar&&subDakar==='Livres/Revue',isDakarVeh=isDakar&&['Camion','Voiture','Décalcomanie','Projet en cours'].includes(subDakar),isDakarObj=isDakar&&subDakar==='Objets',isDakarEng=isDakar&&subDakar==='Liste des engagés',hasPhotoBtn=isDakarVeh||isDakarObj||isDakarEng||isDakarBook||isVehCat;if($('label-titre'))$('label-titre').textContent=dm?.titre||'Titre / Nom *';$('label-numero').textContent=dm?.num||m.num;$('label-auteur').textContent=dm?.author||m.author;$('label-editeur').textContent=dm?.editor||m.editor;$('label-ref').textContent=dm?.ref||m.ref;if($('label-annee'))$('label-annee').textContent=dm?.annee||'Année';if($('label-serie'))$('label-serie').textContent=isDakar?'Sous-catégorie':'Série / Thème';if($('item-serie'))$('item-serie').style.display=(isDakar||isVehCat)?'none':'block';if($('item-serie-vehicule')){$('item-serie-vehicule').style.display=isVehCat?'block':'none';if(isVehCat)$('item-serie-vehicule').value=$('item-serie').value||''}if($('item-serie-dakar')){$('item-serie-dakar').style.display=isDakar?'block':'none';if(isDakar)$('item-serie-dakar').value=$('item-serie').value||''}if($('btn-find-dakar-photo')){$('btn-find-dakar-photo').style.display=hasPhotoBtn?'block':'none';$('btn-find-dakar-photo').textContent=isDakarEng?'🏜️ Générer le logo Touareg + Année':(isDakarBook?'🌐 Trouver la couverture sur Google Images':'🌐 Trouver une photo sur Google Images')}if(!hasPhotoBtn&&$('dakar-photo-results'))$('dakar-photo-results').innerHTML='';const isScan=cat==='bd'||cat==='lego'||cat==='santon'||isDakarBook;if(!isScan)ScannerModule.stopCamera();$('scanner-box').style.display=isScan?'block':'none';$('web-link-box').style.display=(isScan||hasPhotoBtn)?'none':'block';const srGrp=$('item-serie')?.closest('.form-group'),nmGrp=$('item-numero')?.closest('.form-group'),auGrp=$('item-auteur')?.closest('.form-group'),edGrp=$('item-editeur')?.closest('.form-group'),rfGrp=$('item-code-barre')?.closest('.form-group'),ntGrp=$('item-notes')?.closest('.form-group'),anGrp=$('item-annee')?.closest('.form-group');if(srGrp)srGrp.style.display='block';if(nmGrp)nmGrp.style.display=(isSanton||isDakarObj||isDakarEng)?'none':'block';if(auGrp)auGrp.style.display=(hasPhotoBtn&&!isDakarBook&&!isVehCat)?'none':'block';if(edGrp)edGrp.style.display=(isLego||isSanton||isDakarEng)?'none':'block';if(rfGrp)rfGrp.style.display=(hasPhotoBtn&&!isDakarBook&&!isVehCat)?'none':'block';if(ntGrp)ntGrp.style.display=isLego?'none':'block';if(anGrp)anGrp.style.display=isSanton?'none':'block';$('api-query-input').placeholder=(cat==='bd'||isDakarBook)?'ISBN ou titre du livre / revue...':(cat==='santon'?'Réf. Escoffier (ex: 7131) ou nom (Augustin)...':'N° set LEGO (ex: 75192)...')}
+  function adaptForm(){const cat=$('item-categorie').value,m=CATS[cat]||CATS.bd,isLego=cat==='lego',isSanton=cat==='santon',isVehCat=cat==='vehicule',isDakar=cat==='paris-dakar',subDakar=isDakar?($('item-serie-dakar')?.value||$('item-serie')?.value||''):'',dm=isDakar?DAKAR_SUBCATS[subDakar]:null,isDakarBook=isDakar&&subDakar==='Livres/Revue',isDakarVeh=isDakar&&['Camion','Voiture','Décalcomanie','Projet en cours'].includes(subDakar),isDakarObj=isDakar&&subDakar==='Objets',isDakarEng=isDakar&&subDakar==='Liste des engagés',hasPhotoBtn=isDakarVeh||isDakarObj||isDakarEng||isDakarBook||isVehCat;if($('label-titre'))$('label-titre').textContent=dm?.titre||'Titre / Nom *';$('label-numero').textContent=dm?.num||m.num;$('label-auteur').textContent=dm?.author||m.author;$('label-editeur').textContent=dm?.editor||m.editor;$('label-ref').textContent=dm?.ref||m.ref;if($('label-annee'))$('label-annee').textContent=dm?.annee||'Année';if($('label-serie'))$('label-serie').textContent=isDakar?'Sous-catégorie':'Série / Thème';if($('item-serie'))$('item-serie').style.display=(isDakar||isVehCat)?'none':'block';if($('item-serie-vehicule')){$('item-serie-vehicule').style.display=isVehCat?'block':'none';if(isVehCat)$('item-serie-vehicule').value=$('item-serie').value||''}if($('item-serie-dakar')){$('item-serie-dakar').style.display=isDakar?'block':'none';if(isDakar)$('item-serie-dakar').value=$('item-serie').value||''}if($('btn-find-dakar-photo')){$('btn-find-dakar-photo').style.display=hasPhotoBtn?'block':'none';$('btn-find-dakar-photo').textContent=isDakarEng?'🏜️ Générer le logo Touareg + Année':(isDakarBook?'🌐 Trouver la couverture sur Google Images':'🌐 Trouver une photo sur Google Images')}if(!hasPhotoBtn&&$('dakar-photo-results'))$('dakar-photo-results').innerHTML='';const isBookCat=(cat==='bd'||cat==='livre');if($('etat-livre-box'))$('etat-livre-box').style.display=(isBookCat||isDakarBook)?'block':'none';const isScan=isBookCat||cat==='lego'||cat==='santon'||isDakarBook;if(!isScan)ScannerModule.stopCamera();$('scanner-box').style.display=isScan?'block':'none';$('web-link-box').style.display=(isScan||hasPhotoBtn)?'none':'block';const srGrp=$('item-serie')?.closest('.form-group'),nmGrp=$('item-numero')?.closest('.form-group'),auGrp=$('item-auteur')?.closest('.form-group'),edGrp=$('item-editeur')?.closest('.form-group'),rfGrp=$('item-code-barre')?.closest('.form-group'),ntGrp=$('item-notes')?.closest('.form-group'),anGrp=$('item-annee')?.closest('.form-group');if(srGrp)srGrp.style.display='block';if(nmGrp)nmGrp.style.display=(isSanton||isDakarObj||isDakarEng)?'none':'block';if(auGrp)auGrp.style.display=(hasPhotoBtn&&!isDakarBook&&!isVehCat)?'none':'block';if(edGrp)edGrp.style.display=(isLego||isSanton||isDakarEng)?'none':'block';if(rfGrp)rfGrp.style.display=(hasPhotoBtn&&!isDakarBook&&!isVehCat)?'none':'block';if(ntGrp)ntGrp.style.display=isLego?'none':'block';if(anGrp)anGrp.style.display=isSanton?'none':'block';
+const g2=document.getElementById('form-grid-2'),g3=document.getElementById('form-grid-3');
+if(g2&&g3&&auGrp&&edGrp&&rfGrp&&anGrp){
+  if(isVehCat){
+    g2.appendChild(edGrp);g2.appendChild(rfGrp);
+    g3.appendChild(auGrp);g3.appendChild(anGrp);
+    if($('label-editeur'))$('label-editeur').textContent='Marque du véhicule';
+    if($('label-ref'))$('label-ref').textContent='Modèle du véhicule';
+    if($('label-auteur'))$('label-auteur').textContent='Fabricant';
+    if($('label-annee'))$('label-annee').textContent='Référence';
+  }else{
+    g2.appendChild(auGrp);g2.appendChild(edGrp);
+    g3.appendChild(anGrp);g3.appendChild(rfGrp);
+  }
+}$('api-query-input').placeholder=(isBookCat||isDakarBook)?'ISBN ou titre du livre / revue...':(cat==='santon'?'Réf. Escoffier (ex: 7131) ou nom (Augustin)...':'N° set LEGO (ex: 75192)...')}
 
     async function makeDakarTouaregLogo(year){const c=document.createElement("canvas");c.width=400;c.height=420;const ctx=c.getContext("2d");ctx.fillStyle="#ffffff";ctx.fillRect(0,0,400,420);ctx.strokeStyle="#e5e5ea";ctx.lineWidth=4;ctx.strokeRect(8,8,384,384);try{const img=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src="./dakar-touareg.png"});const s=Math.min(250/img.width,285/img.height),w=img.width*s,h=img.height*s;ctx.drawImage(img,(400-w)/2,18+(285-h)/2,w,h)}catch(e){}ctx.fillStyle="#1c1917";ctx.font="900 54px -apple-system,BlinkMacSystemFont,sans-serif";ctx.textAlign="center";ctx.fillText(String(year||""),200,380);return c.toDataURL("image/png")}
   async function findDakarVisual(autoPick=false){const cat=$('item-categorie').value,sub=($('item-serie-dakar')?.value||$('item-serie').value).trim(),an=$('item-annee').value.trim(),ed=$('item-editeur').value.trim(),ti=$('item-titre').value.trim(),nu=$('item-numero').value.trim(),au=$('item-auteur').value.trim(),sr=$('item-serie').value.trim(),cb=$('item-code-barre').value.trim();if(sub==="Liste des engagés"){if(!an){if(!autoPick)alert("Renseignez l’année pour générer le logo.");return}const dataUrl=await makeDakarTouaregLogo(an);$('item-photo-url').value=dataUrl;const p=$('item-photo-preview');p.src=dataUrl;p.style.display="block";$('dakar-photo-results').innerHTML="";return}if(!ed&&!ti){if(!autoPick)alert(sub==="Objets"?"Renseignez le nom ou la nature de l’objet.":"Renseignez au moins la marque ou le modèle.");return}const q=cat==="vehicule"?[sr,ed,ti,cb,an,nu,au].filter(Boolean).join(" "):(sub==="Livres/Revue"?[ti,nu?"n°"+nu:"",an,"Paris Dakar"].filter(Boolean).join(" "):(sub==="Objets"?[ti,ed,"Paris Dakar",an].filter(Boolean).join(" "):[ed,ti,"Paris Dakar",an,nu].filter(Boolean).join(" ")));const gUrl="https://www.google.com/search?tbm=isch&q="+encodeURIComponent(q);const isVeh=cat==="paris-dakar"&&["Camion","Voiture","Décalcomanie","Projet en cours"].includes(sub);const ddUrl=(an&&parseInt(an,10)>=1979&&parseInt(an,10)<=1985)?"https://www.dakardantan.com/paris-dakar-"+an+"/engages.html":"https://www.dakardantan.com/recherche.html?recherche="+encodeURIComponent([ed,ti,nu].filter(Boolean).join(" "));const b=$('dakar-photo-results');const btns=`<div style="grid-column:1/-1;display:flex;flex-direction:column;gap:6px;margin-top:4px;">${isVeh?`<a href="${ddUrl}" target="_blank" rel="noopener" style="display:block;text-align:center;padding:9px 12px;background:#fff7ed;color:#c2410c;border:1px solid #fdba74;border-radius:8px;font-weight:600;text-decoration:none;">🏜️ Ouvrir Dakar d’Antan (${an||"archives"}) ↗</a>`:""}<a href="${gUrl}" target="_blank" rel="noopener" style="display:block;text-align:center;padding:9px 12px;background:#eef6ff;color:#007aff;border:1px solid #b6d8ff;border-radius:8px;font-weight:600;text-decoration:none;">🌐 Ouvrir Google Images : « ${esc(q)} » ↗</a></div>`;b.innerHTML=btns+(isVeh?"<small style='grid-column:1/-1;color:#636366;'>🔍 Recherche sur Dakar d’Antan...</small>":"");if(isVeh&&WebScraperModule.searchDakarDantan){const ddImgs=await WebScraperModule.searchDakarDantan(an,[ed,ti].filter(Boolean).join(" "),nu);b.innerHTML=btns+(ddImgs.length?ddImgs.map(u=>`<img src="${esc(u)}" style="width:100%;height:78px;object-fit:cover;border-radius:8px;cursor:pointer;border:2px solid transparent;" onerror="this.remove()">`).join(""):"<small style='grid-column:1/-1;color:#636366;'>Aucune fiche auto sur Dakar d’Antan, utilisez les boutons ci-dessus.</small>");b.querySelectorAll("img").forEach(im=>im.addEventListener("click",()=>{$('item-photo-url').value=im.src;const p=$('item-photo-preview');p.src=im.src;p.style.display="block";b.querySelectorAll("img").forEach(x=>x.style.borderColor="transparent");im.style.borderColor="#007aff"}))}else if(cat==="vehicule"&&WebScraperModule.searchDakarPhotos){b.innerHTML=btns+"<small style='grid-column:1/-1;color:#636366;'>🔍 Recherche d’aperçus disponibles...</small>";const shortVehQ=[ed,ti,cb].filter(Boolean).join(" ");const vImgs=await WebScraperModule.searchDakarPhotos(shortVehQ);b.innerHTML=btns+(vImgs.length?vImgs.map(u=>`<img src="${esc(u)}" style="width:100%;height:78px;object-fit:cover;border-radius:8px;cursor:pointer;border:2px solid transparent;" onerror="this.remove()">`).join(""):"<small style='grid-column:1/-1;color:#636366;'>Aucun aperçu libre trouvé, touchez le bouton Google Images ci-dessus.</small>");b.querySelectorAll("img").forEach(im=>im.addEventListener("click",()=>{$('item-photo-url').value=im.src;const p=$('item-photo-preview');p.src=im.src;p.style.display="block";b.querySelectorAll("img").forEach(x=>x.style.borderColor="transparent");im.style.borderColor="#007aff"}))}else{const lk=document.createElement("a");lk.href=gUrl;lk.target="_blank";lk.rel="noopener";document.body.appendChild(lk);lk.click();lk.remove()}}if($('btn-find-dakar-photo'))$('btn-find-dakar-photo').addEventListener('click',()=>findDakarVisual(false));if($('item-annee'))$('item-annee').addEventListener('change',()=>{if($('item-categorie').value==='paris-dakar'&&($('item-serie-dakar')?.value||$('item-serie').value)==='Liste des engagés')findDakarVisual(true)});
@@ -270,7 +311,7 @@ if (!q) return;
 const cat = $('item-categorie').value, div = $('search-results');
 div.innerHTML = '';
 let res = [];
-if (cat === 'bd' || (cat === 'paris-dakar' && $('item-serie').value === 'Livres/Revue')) {
+if ((cat === 'bd' || cat === 'livre') || (cat === 'paris-dakar' && $('item-serie').value === 'Livres/Revue')) {
 const clean = BDModule.cleanIsbn(q);
 res = (clean.length === 10 || clean.length === 13) ? await BDModule.lookupByIsbn(clean) : await BDModule.lookupByTitle(q);
 } else if (cat === 'santon') {
@@ -330,7 +371,7 @@ $('form-add-item').addEventListener('submit', async (e) => {
     annee: $('item-annee').value.trim(),
     code_barre: $('item-code-barre').value.trim(),
     photo_url: $('item-photo-url').value.trim(),
-    notes: $('item-notes').value.trim()
+    notes: [($('item-etat')?.value ? 'État : ' + $('item-etat').value.trim() : ''), $('item-notes').value.trim()].filter(Boolean).join('\n')
   };
   let err = null;
   if (editingItemId) {
@@ -353,7 +394,7 @@ $('btn-edit-item').addEventListener('click', () => { setTimeout(() => { if ($('i
   const it = currentDetailItem;
   editingItemId = it.id;
   $('modal-detail').classList.remove('active');
-  $('form-add-item').reset();
+  $('form-add-item').reset(); if ($('item-etat')) $('item-etat').value = '';
   $('search-results').innerHTML = '';
   $('scan-status').className = 'scan-status';
   const mh = document.querySelector('#modal-add .modal-header h2');
@@ -368,11 +409,15 @@ $('btn-edit-item').addEventListener('click', () => { setTimeout(() => { if ($('i
   $('item-editeur').value = it.editeur || '';
   $('item-annee').value = it.annee || '';
   $('item-code-barre').value = it.code_barre || '';
-  $('item-notes').value = it.notes || '';
+  const rawNotes = it.notes || '';
+  const mEtat = rawNotes.match(/^État\s*:\s*([^\n]+)\n?/i);
+  if ($('item-etat')) $('item-etat').value = mEtat ? mEtat[1].trim() : '';
+  $('item-notes').value = mEtat ? rawNotes.replace(mEtat[0], '').trim() : rawNotes;
   $('item-photo-url').value = it.photo_url || '';
   const p = $('item-photo-preview');
   if (it.photo_url) { p.src = it.photo_url; p.style.display = 'block'; }
   else { p.style.display = 'none'; }
+  if (typeof syncFormPersonneSelect === 'function') syncFormPersonneSelect(it.personne || '');
   $('modal-add').classList.add('active');
 });
 

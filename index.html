@@ -20,8 +20,7 @@
         <p style="font-size:13px;color:#636366;margin-top:0;">Partagez une catégorie en <strong>lecture seule</strong> avec un autre compte utilisateur.</p>
         <form id="form-add-partage" style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;">
           <select id="partage-categorie" required style="height:42px;padding:0 12px;font-size:15px;color:#1c1917;background:#ffffff;border-radius:8px;border:1px solid #d1d1d6;">
-            <option value="bd">📚 BD</option>
-            <option value="lego">🧱 LEGO</option>
+            <option value="bd">📚 BD</option><option value="livre">📖 Livre</option><option value="lego">🧱 LEGO</option>
             <option value="santon">🏺 Santons</option>
             <option value="paris-dakar">🏜️ Paris-Dakar</option>
             <option value="vehicule">🚗 Véhicules</option>
@@ -68,7 +67,7 @@
         <select id="filter-categorie">
           <option value="all">🏷️ Toutes catégories</option>
           <option value="bd">📚 BD</option>
-          <option value="lego">🧱 LEGO</option>
+            <option value="livre">📖 Livre</option><option value="lego">🧱 LEGO</option>
           <option value="santon">🏺 Santons</option>
           <option value="paris-dakar">🏜️ Paris-Dakar</option>
           <option value="vehicule">🚗 Véhicules</option>
@@ -95,15 +94,16 @@
     <div class="modal-content">
       <div class="modal-header"><h2>Ajouter un objet</h2><button class="close-btn" data-close="modal-add">&times;</button></div>
       <form id="form-add-item">
-        <div class="filters-grid">
+        <div class="filters-grid" id="form-grid-1">
           <div class="form-group"><label>Catégorie *</label>
             <select id="item-categorie">
-              <option value="bd">📚 BD</option><option value="lego">🧱 LEGO</option>
+              <option value="bd">📚 BD</option><option value="livre">📖 Livre</option><option value="lego">🧱 LEGO</option>
               <option value="santon">🏺 Santon</option><option value="vehicule">🚗 Véhicule</option><option value="paris-dakar">🏜️ Paris-Dakar</option>
             </select>
           </div>
-          <div class="form-group"><label>Personne</label><input type="text" id="item-personne" value="Moi"></div>
+          <div class="form-group"><label>Personne</label><select id="item-personne" style="height:42px;padding:0 12px;font-size:15px;color:#1c1917;background:#ffffff;border-radius:8px;border:1px solid #d1d1d6;"></select></div>
         </div>
+        <div class="form-group"><label id="label-titre">Titre / Nom *</label><input type="text" id="item-titre" required></div>
         <div id="scanner-box" class="scan-zone">
           <h3>📷 Scanner ou rechercher (BD / LEGO)</h3>
           <div class="btn-row">
@@ -128,8 +128,7 @@
         <div id="scan-status" class="scan-status"></div>
         <div id="search-results" class="search-results"></div>
         
-        <div class="form-group"><label id="label-titre">Titre / Nom *</label><input type="text" id="item-titre" required></div>
-        <div class="filters-grid">
+        <div class="filters-grid" id="form-grid-2">
           <div class="form-group"><label id="label-serie">Série / Thème</label><select id="item-serie-vehicule" style="display:none;height:42px;padding:0 12px;font-size:15px;color:#1c1917;background:#ffffff;border-radius:8px;border:1px solid #d1d1d6;">
             <option value="">-- Choisir une sous-catégorie --</option>
             <option value="Camion">🚚 Camion</option>
@@ -138,12 +137,12 @@
           <input type="text" id="item-serie"><select id="item-serie-dakar" style="display:none;"><option value="">-- Choisir une sous-catégorie --</option><option value="Camion">🚚 Camion</option><option value="Voiture">🚗 Voiture</option><option value="Objets">🏺 Objets</option><option value="Décalcomanie">🏷️ Décalcomanie</option><option value="Projet en cours">🛠️ Projet en cours</option><option value="Liste des engagés">📋 Liste des engagés</option><option value="Livres/Revue">📚 Livres/Revue</option></select></div>
           <div class="form-group"><label id="label-numero">Numéro</label><input type="text" id="item-numero"></div>
         </div>
-        <div class="filters-grid">
+        <div class="filters-grid" id="form-grid-3">
           <div class="form-group"><label id="label-auteur">Auteur / Santonnier / Fabricant</label><input type="text" id="item-auteur"></div>
           <div class="form-group"><label id="label-editeur">Éditeur / Marque</label><input type="text" id="item-editeur"></div>
         </div>
         <div class="filters-grid">
-          <div class="form-group"><label>Année</label><input type="text" id="item-annee"></div>
+          <div class="form-group"><label id="label-annee">Année</label><input type="text" id="item-annee"></div>
           <div class="form-group"><label id="label-ref">Code-barres / Référence</label><input type="text" id="item-code-barre"></div>
         </div>
         <div class="form-group">
@@ -151,6 +150,17 @@
           <input type="file" id="item-photo-file" accept="image/*" capture="environment">
           <input type="url" id="item-photo-url" placeholder="Ou collez l'URL https://... de la photo" style="margin-top:6px;">
           <img id="item-photo-preview" class="image-preview" alt="">
+        </div>
+                <div class="form-group" id="etat-livre-box" style="display:none;">
+          <label for="item-etat">État du livre</label>
+          <select id="item-etat" style="height:42px;padding:0 12px;font-size:15px;color:#1c1917;background:#ffffff;border-radius:8px;border:1px solid #d1d1d6;">
+            <option value="">-- Non précisé --</option>
+            <option value="Neuf">✨ Neuf</option>
+            <option value="Très bon état">👍 Très bon état</option>
+            <option value="Bon état">👌 Bon état</option>
+            <option value="État moyen">📘 État moyen</option>
+            <option value="À restaurer">🛠️ À restaurer</option>
+          </select>
         </div>
         <div class="form-group"><label>Description / Notes</label><textarea id="item-notes" rows="3"></textarea></div>
         <button type="submit" class="btn btn-primary">Enregistrer</button>
@@ -194,7 +204,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@ericblade/quagga2@1.8.4/dist/quagga.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/umd/zxing-browser.min.js"></script>
-  <script src="scanner.js?v=1796580018"></script><script src="bd.js?v=1796580018"></script><script src="lego.js?v=1796580018"></script><script src="web-scraper.js?v=1796580018"></script><script src="app.js?v=1796580018"></script>
+  <script src="scanner.js?v=1796723971"></script><script src="bd.js?v=1796723971"></script><script src="lego.js?v=1796723971"></script><script src="web-scraper.js?v=1796723971"></script><script src="app.js?v=1796723971"></script>
 
 </body>
 </html>
