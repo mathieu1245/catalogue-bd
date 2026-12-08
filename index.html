@@ -95,7 +95,7 @@
     <div class="modal-content">
       <div class="modal-header"><h2>Ajouter un objet</h2><button class="close-btn" data-close="modal-add">&times;</button></div>
       <form id="form-add-item">
-        <div class="filters-grid">
+        <div class="filters-grid" id="form-grid-1">
           <div class="form-group"><label>Catégorie *</label>
             <select id="item-categorie">
               <option value="bd">📚 BD</option><option value="lego">🧱 LEGO</option>
@@ -129,7 +129,7 @@
         <div id="scan-status" class="scan-status"></div>
         <div id="search-results" class="search-results"></div>
         
-        <div class="filters-grid">
+        <div class="filters-grid" id="form-grid-2">
           <div class="form-group"><label id="label-serie">Série / Thème</label><select id="item-serie-vehicule" style="display:none;height:42px;padding:0 12px;font-size:15px;color:#1c1917;background:#ffffff;border-radius:8px;border:1px solid #d1d1d6;">
             <option value="">-- Choisir une sous-catégorie --</option>
             <option value="Camion">🚚 Camion</option>
@@ -138,7 +138,7 @@
           <input type="text" id="item-serie"><select id="item-serie-dakar" style="display:none;"><option value="">-- Choisir une sous-catégorie --</option><option value="Camion">🚚 Camion</option><option value="Voiture">🚗 Voiture</option><option value="Objets">🏺 Objets</option><option value="Décalcomanie">🏷️ Décalcomanie</option><option value="Projet en cours">🛠️ Projet en cours</option><option value="Liste des engagés">📋 Liste des engagés</option><option value="Livres/Revue">📚 Livres/Revue</option></select></div>
           <div class="form-group"><label id="label-numero">Numéro</label><input type="text" id="item-numero"></div>
         </div>
-        <div class="filters-grid">
+        <div class="filters-grid" id="form-grid-3">
           <div class="form-group"><label id="label-auteur">Auteur / Santonnier / Fabricant</label><input type="text" id="item-auteur"></div>
           <div class="form-group"><label id="label-editeur">Éditeur / Marque</label><input type="text" id="item-editeur"></div>
         </div>
@@ -194,7 +194,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@ericblade/quagga2@1.8.4/dist/quagga.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/umd/zxing-browser.min.js"></script>
-  <script src="scanner.js?v=1796722110"></script><script src="bd.js?v=1796722110"></script><script src="lego.js?v=1796722110"></script><script src="web-scraper.js?v=1796722110"></script><script src="app.js?v=1796722110"></script>
+  <script src="scanner.js?v=1796722252"></script><script src="bd.js?v=1796722252"></script><script src="lego.js?v=1796722252"></script><script src="web-scraper.js?v=1796722252"></script><script src="app.js?v=1796722252"></script>
 
 </body>
 </html>

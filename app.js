@@ -236,14 +236,18 @@
 
   $('item-categorie').addEventListener('change', adaptForm); if ($('item-serie-dakar')) $('item-serie-dakar').addEventListener('change', (e) => { $('item-serie').value = e.target.value; adaptForm(); }); if ($('item-serie-vehicule')) $('item-serie-vehicule').addEventListener('change', (e) => { $('item-serie').value = e.target.value; });
   function adaptForm(){const cat=$('item-categorie').value,m=CATS[cat]||CATS.bd,isLego=cat==='lego',isSanton=cat==='santon',isVehCat=cat==='vehicule',isDakar=cat==='paris-dakar',subDakar=isDakar?($('item-serie-dakar')?.value||$('item-serie')?.value||''):'',dm=isDakar?DAKAR_SUBCATS[subDakar]:null,isDakarBook=isDakar&&subDakar==='Livres/Revue',isDakarVeh=isDakar&&['Camion','Voiture','Décalcomanie','Projet en cours'].includes(subDakar),isDakarObj=isDakar&&subDakar==='Objets',isDakarEng=isDakar&&subDakar==='Liste des engagés',hasPhotoBtn=isDakarVeh||isDakarObj||isDakarEng||isDakarBook||isVehCat;if($('label-titre'))$('label-titre').textContent=dm?.titre||'Titre / Nom *';$('label-numero').textContent=dm?.num||m.num;$('label-auteur').textContent=dm?.author||m.author;$('label-editeur').textContent=dm?.editor||m.editor;$('label-ref').textContent=dm?.ref||m.ref;if($('label-annee'))$('label-annee').textContent=dm?.annee||'Année';if($('label-serie'))$('label-serie').textContent=isDakar?'Sous-catégorie':'Série / Thème';if($('item-serie'))$('item-serie').style.display=(isDakar||isVehCat)?'none':'block';if($('item-serie-vehicule')){$('item-serie-vehicule').style.display=isVehCat?'block':'none';if(isVehCat)$('item-serie-vehicule').value=$('item-serie').value||''}if($('item-serie-dakar')){$('item-serie-dakar').style.display=isDakar?'block':'none';if(isDakar)$('item-serie-dakar').value=$('item-serie').value||''}if($('btn-find-dakar-photo')){$('btn-find-dakar-photo').style.display=hasPhotoBtn?'block':'none';$('btn-find-dakar-photo').textContent=isDakarEng?'🏜️ Générer le logo Touareg + Année':(isDakarBook?'🌐 Trouver la couverture sur Google Images':'🌐 Trouver une photo sur Google Images')}if(!hasPhotoBtn&&$('dakar-photo-results'))$('dakar-photo-results').innerHTML='';const isScan=cat==='bd'||cat==='lego'||cat==='santon'||isDakarBook;if(!isScan)ScannerModule.stopCamera();$('scanner-box').style.display=isScan?'block':'none';$('web-link-box').style.display=(isScan||hasPhotoBtn)?'none':'block';const srGrp=$('item-serie')?.closest('.form-group'),nmGrp=$('item-numero')?.closest('.form-group'),auGrp=$('item-auteur')?.closest('.form-group'),edGrp=$('item-editeur')?.closest('.form-group'),rfGrp=$('item-code-barre')?.closest('.form-group'),ntGrp=$('item-notes')?.closest('.form-group'),anGrp=$('item-annee')?.closest('.form-group');if(srGrp)srGrp.style.display='block';if(nmGrp)nmGrp.style.display=(isSanton||isDakarObj||isDakarEng)?'none':'block';if(auGrp)auGrp.style.display=(hasPhotoBtn&&!isDakarBook&&!isVehCat)?'none':'block';if(edGrp)edGrp.style.display=(isLego||isSanton||isDakarEng)?'none':'block';if(rfGrp)rfGrp.style.display=(hasPhotoBtn&&!isDakarBook&&!isVehCat)?'none':'block';if(ntGrp)ntGrp.style.display=isLego?'none':'block';if(anGrp)anGrp.style.display=isSanton?'none':'block';
-if(auGrp&&edGrp&&rfGrp&&anGrp){
-  const g2=auGrp.parentElement,g3=anGrp.parentElement;
+const g2=document.getElementById('form-grid-2'),g3=document.getElementById('form-grid-3');
+if(g2&&g3&&auGrp&&edGrp&&rfGrp&&anGrp){
   if(isVehCat){
-    if(g2&&rfGrp.parentElement!==g2){g2.appendChild(edGrp);g2.appendChild(rfGrp);}
-    if(g3&&auGrp.parentElement!==g3){g3.appendChild(auGrp);g3.appendChild(anGrp);}
+    g2.appendChild(edGrp);g2.appendChild(rfGrp);
+    g3.appendChild(auGrp);g3.appendChild(anGrp);
+    if($('label-editeur'))$('label-editeur').textContent='Marque du véhicule';
+    if($('label-ref'))$('label-ref').textContent='Modèle du véhicule';
+    if($('label-auteur'))$('label-auteur').textContent='Fabricant';
+    if($('label-annee'))$('label-annee').textContent='Référence';
   }else{
-    if(g2&&auGrp.parentElement!==g2){g2.appendChild(auGrp);g2.appendChild(edGrp);}
-    if(g3&&anGrp.parentElement!==g3){g3.appendChild(anGrp);g3.appendChild(rfGrp);}
+    g2.appendChild(auGrp);g2.appendChild(edGrp);
+    g3.appendChild(anGrp);g3.appendChild(rfGrp);
   }
 }$('api-query-input').placeholder=(cat==='bd'||isDakarBook)?'ISBN ou titre du livre / revue...':(cat==='santon'?'Réf. Escoffier (ex: 7131) ou nom (Augustin)...':'N° set LEGO (ex: 75192)...')}
 
