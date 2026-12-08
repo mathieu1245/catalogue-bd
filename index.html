@@ -20,7 +20,7 @@
         <p style="font-size:13px;color:#636366;margin-top:0;">Partagez une catégorie en <strong>lecture seule</strong> avec un autre compte utilisateur.</p>
         <form id="form-add-partage" style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;">
           <select id="partage-categorie" required style="height:42px;padding:0 12px;font-size:15px;color:#1c1917;background:#ffffff;border-radius:8px;border:1px solid #d1d1d6;">
-            <option value="bd">📚 BD</option>
+            <option value="bd">📚 BD</option><option value="livre">📖 Livre</option>
             <option value="lego">🧱 LEGO</option>
             <option value="santon">🏺 Santons</option>
             <option value="paris-dakar">🏜️ Paris-Dakar</option>
@@ -68,6 +68,7 @@
         <select id="filter-categorie">
           <option value="all">🏷️ Toutes catégories</option>
           <option value="bd">📚 BD</option>
+            <option value="livre">📖 Livre</option>
           <option value="lego">🧱 LEGO</option>
           <option value="santon">🏺 Santons</option>
           <option value="paris-dakar">🏜️ Paris-Dakar</option>
@@ -152,6 +153,17 @@
           <input type="url" id="item-photo-url" placeholder="Ou collez l'URL https://... de la photo" style="margin-top:6px;">
           <img id="item-photo-preview" class="image-preview" alt="">
         </div>
+                <div class="form-group" id="etat-livre-box" style="display:none;">
+          <label for="item-etat">État du livre</label>
+          <select id="item-etat" style="height:42px;padding:0 12px;font-size:15px;color:#1c1917;background:#ffffff;border-radius:8px;border:1px solid #d1d1d6;">
+            <option value="">-- Non précisé --</option>
+            <option value="Neuf">✨ Neuf</option>
+            <option value="Très bon état">👍 Très bon état</option>
+            <option value="Bon état">👌 Bon état</option>
+            <option value="État moyen">📘 État moyen</option>
+            <option value="À restaurer">🛠️ À restaurer</option>
+          </select>
+        </div>
         <div class="form-group"><label>Description / Notes</label><textarea id="item-notes" rows="3"></textarea></div>
         <button type="submit" class="btn btn-primary">Enregistrer</button>
       </form>
@@ -194,7 +206,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@ericblade/quagga2@1.8.4/dist/quagga.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/umd/zxing-browser.min.js"></script>
-  <script src="scanner.js?v=1796723081"></script><script src="bd.js?v=1796723081"></script><script src="lego.js?v=1796723081"></script><script src="web-scraper.js?v=1796723081"></script><script src="app.js?v=1796723081"></script>
+  <script src="scanner.js?v=1796723366"></script><script src="bd.js?v=1796723366"></script><script src="lego.js?v=1796723366"></script><script src="web-scraper.js?v=1796723366"></script><script src="app.js?v=1796723366"></script>
 
 </body>
 </html>
